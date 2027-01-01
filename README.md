@@ -1,0 +1,40 @@
+# Twelve Lamps
+
+A 3D year-in-review gift. Two candle-folk walk a pier across a lagoon. Each month has a lamp, a short game and a photo memory; lighting a lamp raises the next bridge. At the end: a letter, a midnight countdown and fireworks, then three things to do around the lighthouse.
+
+Everything here is original: the characters, world, games, writing and music (synthesised in `sound.js`). The only library is three.js, in `vendor/`.
+
+## Run it
+
+Open `index.html` in a browser. There is no build step. To host it, serve this folder from any static host (GitHub Pages works).
+
+## Make it yours
+
+Edit `memories.js`: names, year, twelve titles and captions, and the letter. Put pictures in `photos/` and set `photo: "photos/jan.jpg"`. A month with no photo gets a painted scene.
+
+"Make it yours" on the title screen previews changes in your own browser. **Copy memories.js** gives you the finished file, photos included, to paste over the original.
+
+## Steps
+
+1. Title, with the names and year
+2. Walk to a lamp: stick, WASD, arrows, click, or "Walk me there"
+3. Play its game, or let your partner do it
+4. Memory card, then the next bridge rises
+
+| Month | Game | Month | Game |
+|---|---|---|---|
+| January | Break the ice | July | Tap as the jellyfish clears the hoop |
+| February | Repeat the bells | August | Join the stars in order |
+| March | Hold the kite in the gust | September | Tap on the beat |
+| April | Catch ten raindrops | October | Find four friends in the fog |
+| May | Water five pots | November | Stack the logs |
+| June | Hold and release the wind | December | Line up three rings |
+
+5. Letter, countdown from ten, fireworks
+6. Stay on: skip stones, play the bells, send up a wish, reopen any memory
+
+Also: gestures, two players on one keyboard, photo view, sound switch, and progress kept in the browser.
+
+## Files
+
+`world.js` scenery and characters, `games.js` the games, `main.js` the story and controls, `sound.js` music and effects, `style.css` the panels.

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twelve Lamps</title>
+<meta name="claude:search" content="A 3D year-in-review gift to walk through. Two little candle people cross a lagoon pier, play a short game at each of twelve month lamps, and open a photo memory at every one. It ends with a letter, a midnight countdown and fireworks. Names, captions, photos and the letter can be changed on the page.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="The pier and its lamps"></canvas>
+
+<section id="title" class="screen">
+  <div>
+    <h1>Twelve Lamps</h1>
+    <p id="dedication"></p>
+    <div class="row">
+      <button id="begin" class="main">Start walking</button>
+      <button id="personalise">Make it yours</button>
+    </div>
+    <button id="restart" class="link" hidden>Start again from January</button>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="tools">
+    <button id="bSound" aria-pressed="true">Sound on</button>
+    <button id="bTwo" aria-pressed="false">Two players</button>
+    <button id="bHide">Photo view</button>
+  </div>
+  <div id="say" role="status"></div>
+  <div id="stick" aria-hidden="true"><i></i></div>
+  <div id="emotes" role="group" aria-label="Gestures">
+    <button data-e="wave">Wave</button><button data-e="hop">Hop</button><button data-e="spin">Twirl</button>
+  </div>
+  <div id="foot">
+    <button id="act" class="main" hidden></button>
+    <button id="guide">Walk me there</button>
+    <div id="year" role="group" aria-label="Lamps"></div>
+  </div>
+</div>
+<button id="show" hidden>Show buttons</button>
+
+<div id="play" hidden>
+  <div id="brief"><h2></h2><p></p><div id="pips"></div></div>
+  <div id="playfoot"><button id="assist"></button><button id="leave">Step away</button></div>
+</div>
+
+<dialog id="card"><figure><canvas width="720" height="540"></canvas><img alt="" hidden>
+  <figcaption><h2></h2><p></p></figcaption></figure><button class="main" id="cardOk">Keep walking</button></dialog>
+
+<dialog id="letter"><h2></h2><p></p><strong></strong><button class="main" id="letterOk">Light the last lamp</button></dialog>
+
+<dialog id="wish"><h2>Send up a wish</h2><label for="wishText">Your wish</label>
+  <input id="wishText" maxlength="40" placeholder="A few words" autocomplete="off">
+  <div class="row"><button class="main" id="wishOk">Let it go</button><button data-close>Not now</button></div></dialog>
+
+<dialog id="edit"><form method="dialog">
+  <h2>Make it yours</h2>
+  <p>Changes are kept in this browser only. To put them in the gift itself, copy them into <code>memories.js</code>.</p>
+  <div class="two"><label>Their name<input id="e-you" maxlength="24"></label><label>Your name<input id="e-partner" maxlength="24"></label>
+  <label>Year to look back on<input id="e-year" type="number" min="1900" max="2999"></label>
+  <label>Month<select id="e-month"></select></label></div>
+  <label>Memory title<input id="e-title" maxlength="60"></label>
+  <label>What happened<textarea id="e-text" rows="3" maxlength="260"></textarea></label>
+  <label>Photo<input id="e-photo" type="file" accept="image/*"></label>
+  <button type="button" id="e-nophoto" class="link">Remove this photo</button>
+  <label>Letter opening<input id="e-greeting" maxlength="60"></label>
+  <label>Letter<textarea id="e-body" rows="7" maxlength="1500"></textarea></label>
+  <label>Sign-off<input id="e-signoff" maxlength="60"></label>
+  <p id="e-note" role="status"></p>
+  <div class="row"><button class="main" id="e-done">Done</button><button type="button" id="e-copy">Copy memories.js</button><button type="button" id="e-reset">Undo all changes</button></div>
+</form></dialog>
+
+<div id="count" hidden aria-live="assertive"></div>
+<div id="finale" hidden><h2></h2><p></p><button class="main" id="stay">Stay a while</button></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="memories.js"></script>
+<script src="sound.js"></script>
+<script src="world.js"></script>
+<script src="games.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
