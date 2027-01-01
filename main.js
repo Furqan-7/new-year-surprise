@@ -1,54 +1,77 @@
-// The story: walking, lamps, memories, letter, midnight, and staying on afterwards.
+// The story: the fly-in, walking, twelve months in any order, the letter, midnight, and staying on.
 {
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('twelve-lamps-' + k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem('twelve-lamps-' + k) : localStorage.setItem('twelve-lamps-' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const copy = o => JSON.parse(JSON.stringify(o));
-let M = store.get('memories') || copy(window.MEMORIES);
-let lit = 0, finished = false, mode = 'title', two = false;   // mode: title, walk, game, card, story
+let M = upgrade(store.get('memories')) || copy(window.MEMORIES);
+// Edits saved with an earlier version keep their names, letter, photos and any words that were changed.
+function upgrade(o) {
+  if (!o) return null; if (o.v === 2) return o; const N = copy(window.MEMORIES), was = ['The first cold walk', 'Soup for two', 'The kite that got away', 'One umbrella', 'Balcony garden', 'The slow boat', 'Salt in everything', 'On the roof', 'Our song, badly', 'Lost in the fog', 'Blankets', 'Home early'];
+  for (const k of ['you', 'partner', 'year']) if (o[k] !== undefined) N[k] = o[k]; for (const k of ['you', 'partner']) { const l = o.looks?.[k], d = { you: '#a32e45', partner: '#2f5f5a' }[k]; if (l) N.looks[k] = l.clothes === d ? { ...l, outfit: N.looks[k].outfit, clothes: N.looks[k].clothes } : l; }
+  if (o.letter?.body && !o.letter.body.startsWith('That was our year. Twelve lamps')) N.letter = o.letter; else if (o.letter) { N.letter.greeting = o.letter.greeting; N.letter.signoff = o.letter.signoff; }
+  o.months?.forEach((m, i) => { if (m.title !== was[i]) N.months[i] = m; else if (m.photo) N.months[i].photo = m.photo; }); return N;
+}
+let done = Array(12).fill(false), lit = 0, finished = false, mode = 'title', two = false;   // mode: title, walk, game, story. lit counts the months done
 const you = person(lookOf(M, 'you')), pal = person(lookOf(M, 'partner'));
 const dress = () => { you.dress(lookOf(M, 'you')); pal.dress(lookOf(M, 'partner')); };
 you.mate = pal; pal.mate = you;
 const cat = pet(), crumbs = [];   // the cat walks where you walked
-let hug = 0, ride = null;
+let hug = 0, ride = null, intro = null, clock = 0, prog = 0;
 const keys = new Set(), stick = { x: 0, y: 0 };
 let goal = null, route = null, yaw = 0, pitch = 0, drag = null, dragged = 0, stepT = 0, time = 0, stage = null, shot = null, fire = 0, look = V3(0, 1, -4), wishes = [], sayT, counting = false, night = 0;
 const MIDNIGHT = ['#120a38', '#8a3484', '#24134f', '#e3bfe6'].map(c => new T.Color(c));
 
 /* ---------- progress ---------- */
-const save = () => store.set('progress', { lit, finished });
-window.claude?.hot?.snapshot?.(() => ({ lit, finished, walking: mode !== 'title' }));
-function setLit(n, instant) {
-  lit = n; LAMPS.forEach((l, i) => { l.goal = i < n ? 1 : 0; if (instant) l.on = l.goal; }); raisePlanks(lit, 0, instant); save(); drawYear();
+const save = () => store.set('progress', { done, finished });
+window.claude?.hot?.snapshot?.(() => ({ done, finished, walking: mode === 'walk' }));
+const count = () => lit = done.filter(Boolean).length;
+function setDone(list, instant) { done = Array.from({ length: 12 }, (_, i) => !!list[i]); count(); LAMPS.forEach((l, i) => { l.goal = done[i] ? 1 : 0; if (instant) l.on = l.goal; hang(i); }); if (instant) clock = lit, prog = lit / 4; save(); drawList(); }
+const setLit = (n, instant) => setDone(Array.from({ length: 12 }, (_, i) => i < n), instant);
+// The picture on each gate: the month's name until it is done, then the memory itself.
+function hang(i) {
+  const l = LAMPS[i], m = M.months[i], c = document.createElement('canvas'); c.width = 480; c.height = 385; const x = c.getContext('2d'), put = () => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; l.pic.map?.dispose(); l.pic.map = t; l.pic.needsUpdate = true; };
+  if (!done[i]) { const col = tmpC.set(LAMP_COLORS[i]).lerp(new T.Color(0x3a1450), .62).getStyle(), g = x.createLinearGradient(0, 0, 0, 385); g.addColorStop(0, '#3a1747'); g.addColorStop(1, col); x.fillStyle = g; x.fillRect(0, 0, 480, 385); x.strokeStyle = '#ffdcae'; x.lineWidth = 5; x.strokeRect(18, 18, 444, 349); x.fillStyle = '#ffe9d2'; x.textAlign = 'center'; x.font = `400 ${MONTHS[i].length > 7 ? 74 : 88}px Caprasimo, Georgia, serif`; x.fillText(MONTHS[i], 240, 170); x.font = '600 32px Figtree, system-ui, sans-serif'; let a = m.title || ''; while (a && x.measureText(a).width > 410) a = a.slice(0, -1); x.fillText(a === m.title ? a : a + '…', 240, 228); x.fillStyle = '#ff8a70'; x.beginPath(); x.moveTo(240, 334); x.bezierCurveTo(180, 290, 210, 254, 240, 282); x.bezierCurveTo(270, 254, 300, 290, 240, 334); x.fill(); return put(); }
+  const scene2 = () => { const b = document.createElement('canvas'); b.width = 720; b.height = 540; paintMemory(b, i, [lookOf(M, 'you'), lookOf(M, 'partner')]); x.drawImage(b, 0, 0, 480, 385); put(); if (waiting()) Promise.all(loading).then(() => done[i] && hang(i)); };
+  if (!m.photo) return scene2(); const im = new Image(); im.onload = () => { const k = Math.max(480 / im.width, 385 / im.height); x.drawImage(im, 240 - im.width * k / 2, 192 - im.height * k / 2, im.width * k, im.height * k); try { put(); } catch { scene2(); } }; im.onerror = scene2; im.src = m.photo;
 }
-function drawYear() {
-  $('year').replaceChildren(...MONTHS.map((m, i) => { const b = document.createElement('button'); b.textContent = m.slice(0, 1); b.className = i < lit ? 'lit' : ''; b.disabled = i >= lit; b.style.setProperty('--c', '#' + tmpC.set(LAMP_COLORS[i]).getHexString()); b.ariaLabel = i < lit ? `Open ${m}` : `${m}, not lit yet`; b.onclick = () => mode === 'walk' && openCard(i, true); return b; }));
+function drawList() {
+  $('months').querySelector('b').textContent = `${lit} of 12`; $('bar').style.width = lit / .12 + '%';
+  $('rows').replaceChildren(...MONTHS.map((m, i) => { const b = document.createElement('button'), a = document.createElement('i'), t = document.createElement('span'), q = document.createElement('small'), w = document.createElement('em'); b.className = done[i] ? 'lit' : ''; b.style.setProperty('--c', '#' + tmpC.set(LAMP_COLORS[i]).getHexString()); t.textContent = m; q.textContent = M.months[i].title; t.append(q); w.textContent = done[i] ? 'Open' : 'Walk there'; b.append(a, t, w); b.onclick = () => { $('list').close(); if (mode !== 'walk') return; done[i] ? openCard(i, true) : walkTo(i); }; return b; }));
 }
 function say(t, s = 4) { $('say').textContent = t; $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), s * 1000); }
-function names() { $('dedication').textContent = `For ${M.you}, from ${M.partner}. A walk back through ${M.year}, one lamp at a time.`; $('assist').textContent = `Let ${M.partner} do it`; }
-function place(i) {
-  const p = STOPS[i], d = i === 13 ? { x: 0, z: 7.5 } : { x: 0, z: 1.2 }; you.g.position.set(p.x + d.x, 0, p.z + d.z); pal.g.position.set(p.x + d.x + .96, 0, p.z + d.z + .1);
-  crumbs.length = 0; cat.g.position.set(you.g.position.x + 1.72, 0, you.g.position.z + .35); cat.yaw = .2; hug = 0; yaw = i === 13 ? Math.PI : PATH[Math.min(i * 40, PATH.length - 1)].yaw; you.yaw = pal.yaw = yaw; goal = route = null;
+function names() { $('dedication').textContent = `A walk back through ${M.year}, in the plaza above the clouds.`; $('who1').textContent = $('over1').textContent = M.you; $('who2').textContent = $('over2').textContent = M.partner; $('assist').textContent = `Let ${M.partner} do it`; }
+const ARRIVE = TAU / 24, doorStep = spot(0, 5.4);
+function place(r = 11.5, a = ARRIVE) {
+  const at = spot(a, r); yaw = a + Math.PI; you.g.position.copy(at); pal.g.position.copy(at).add(V3(-Math.cos(yaw) * .95, 0, Math.sin(yaw) * .95)); you.yaw = pal.yaw = yaw; you.speed = pal.speed = 0;
+  crumbs.length = 0; cat.g.position.copy(at).add(V3(Math.cos(yaw) * 1.15, 0, -Math.sin(yaw) * 1.15)); cat.yaw = yaw; hug = 0; pitch = 0; goal = route = null;
 }
 function enter(m) { if (mode === 'title') you.yaw = pal.yaw = yaw; mode = m; $('hud').hidden = m !== 'walk'; $('title').hidden = m !== 'title'; $('play').hidden = m !== 'game'; keys.clear(); stick.x = stick.y = 0; goal = route = null; if (m !== 'walk') document.body.classList.remove('bare'), $('show').hidden = true; }
 
 /* ---------- walking ---------- */
 function nearest() {
-  const p = you.g.position; if (mode !== 'walk') return null;
-  if (lit < 12 && p.distanceTo(STOPS[lit + 1]) < 4.4) return { text: `Light ${MONTHS[lit]}`, run: () => startGame(lit) };
-  if (lit === 12 && !finished && p.distanceTo(STOPS[13]) < 9.6) return { text: 'Open the letter', run: openLetter };
-  if (finished) for (const k in SPOTS) if (p.distanceTo(SPOTS[k].pos) < 2.6) return { text: SPOTS[k].name, run: () => k === 'wish' ? openWish() : k === 'balloon' ? takeOff() : startPastime(k) };
+  const p = you.g.position; if (mode !== 'walk') return null; let b = null, bd = 4.7; LAMPS.forEach(l => { const d = Math.hypot(l.w.x - p.x, l.w.z - p.z); if (d < bd) bd = d, b = l; });
+  for (const k in SPOTS) if (p.distanceTo(SPOTS[k].pos) < 2.3) return { text: SPOTS[k].name, run: () => k === 'wish' ? openWish() : k === 'confetti' ? cannon() : startPastime(k) };
+  if (done[3] && p.distanceTo(JETTY) < 2.4) return { text: 'Ride the balloon again', run: () => takeOff() };
+  if (b) return done[b.i] ? { text: `See ${MONTHS[b.i]} again`, run: () => openCard(b.i, true) } : { text: `${MONTHS[b.i]}: ${GAMES[b.i].name}`, run: () => startGame(b.i) };
+  if (lit === 12 && !finished && Math.hypot(p.x, p.z) < 9) return { text: 'Open the letter', run: openLetter };
   return null;
 }
+const JETTY = spot(gateAngle(3) + TAU / 24, 21);
 let action = null;
-function guideTarget() { return lit < 12 ? lit + 1 : 13; }
+// A path that keeps to the paving and goes round the tower, never through it.
+function routeTo(x, z) {
+  const p = you.g.position, a0 = Math.atan2(p.x, p.z), r0 = Math.hypot(p.x, p.z), a1 = Math.atan2(x, z), r1 = Math.hypot(x, z), d = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), l = Math.hypot(x - p.x, z - p.z), u = clamp(-(p.x * (x - p.x) + p.z * (z - p.z)) / (l * l || 1), 0, 1), gap = Math.hypot(p.x + (x - p.x) * u, p.z + (z - p.z) * u);
+  goal = null; if (gap > TOWER_R + 1.2) { route = [{ x, z }]; return; }
+  const n = Math.max(3, Math.ceil(Math.abs(d) / .22)); route = Array.from({ length: n }, (_, k) => { const t = (k + 1) / n, m = Math.max(r0 + (r1 - r0) * t, 7.5 * Math.sin(Math.min(1, t * 1.6, (1 - t) * 1.6 + .02) * Math.PI / 2)), q = spot(a0 + d * t, k === n - 1 ? r1 : m); return { x: q.x, z: q.z }; });
+}
+function walkTo(i) { const q = spot(gateAngle(i), 15.9); routeTo(q.x, q.z); say(`This way to ${MONTHS[i]}.`, 2.5); }
 function guide() {
-  if (finished && you.g.position.distanceTo(STOPS[13]) < 10.5) { const L = Object.keys(SPOTS), i = (guide.i = ((guide.i ?? -1) + 1) % L.length), s = SPOTS[L[i]], from = Math.atan2(you.g.position.x - STOPS[13].x, you.g.position.z - STOPS[13].z); let d = s.a - from; d = Math.atan2(Math.sin(d), Math.cos(d)); route = Array.from({ length: 9 }, (_, k) => ({ x: STOPS[13].x + Math.sin(from + d * k / 8) * 6.6, z: STOPS[13].z + Math.cos(from + d * k / 8) * 6.6 })); return; }
-  const to = guideTarget(), p = you.g.position; let bi = 0, bd = 1e9; PATH.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) bd = d, bi = i; });
-  const end = to === 13 ? 13 * 40 - 11 : to * 40 - 3; route = bi < end ? PATH.slice(bi + 2, end + 1).filter((_, i, a) => i % 3 === 0 || i === a.length - 1) : to < 13 ? [{ x: STOPS[to].x, z: STOPS[to].z }] : [{ x: STOPS[13].x, z: STOPS[13].z + 7 }];
+  const p = you.g.position; if (lit < 12) { let b = -1, bd = 1e9; done.forEach((v, i) => { if (v) return; const d = Math.hypot(LAMPS[i].w.x - p.x, LAMPS[i].w.z - p.z) + i * .1; if (d < bd) bd = d, b = i; }); return walkTo(b); }
+  if (!finished) return routeTo(doorStep.x, doorStep.z); const L = [...Object.values(SPOTS).map(s => s.pos), JETTY], q = L[guide.i = ((guide.i ?? -1) + 1) % L.length]; routeTo(q.x, q.z);
 }
 function move(c, dx, dz, dt, speed = 5) {
   const l = Math.hypot(dx, dz); if (l < .05) { c.speed = 0; return false; }
-  dx /= l; dz /= l; const v = speed * Math.min(1, l), p = c.g.position, sx = dx * v * dt, sz = dz * v * dt, ok = (x, z) => canStand(x, z, lit) && !(Math.hypot(x - STOPS[13].x, z - STOPS[13].z) < TOWER_R + .3) && !LAMPS.some(L => Math.hypot(x - L.w.x, z - L.w.z) < .95);
+  dx /= l; dz /= l; const v = speed * Math.min(1, l), p = c.g.position, sx = dx * v * dt, sz = dz * v * dt, ok = canStand;
   let went = true; if (ok(p.x + sx, p.z + sz)) { p.x += sx; p.z += sz; } else if (ok(p.x + sx, p.z)) p.x += sx; else if (ok(p.x, p.z + sz)) p.z += sz; else went = false;
   c.speed = went ? v : 0; const a = Math.atan2(dx, dz); c.yaw += Math.atan2(Math.sin(a - c.yaw), Math.cos(a - c.yaw)) * Math.min(1, dt * 12); return went;
 }
@@ -66,7 +89,7 @@ function walk(dt) {
   const q = pal.g.position;
   if (two) { f = on('ArrowUp') - on('ArrowDown'); r = on('ArrowRight') - on('ArrowLeft'); move(pal, fx * f - fz * r, fz * f + fx * r, dt); if (q.distanceTo(p) > 12) q.copy(p); }
   else if (hug <= 0) {
-    // Close by your side, near enough to hold hands. On the narrow bridges, one behind the other.
+    // Close by your side, near enough to hold hands. Where there is no room, one behind the other.
     let tx = p.x - fz * .95, tz = p.z + fx * .95, beside = true; if (!canStand(tx, tz, lit)) { beside = false; tx = p.x - Math.sin(you.yaw) * 1.1; tz = p.z - Math.cos(you.yaw) * 1.1; }
     const d = Math.hypot(tx - q.x, tz - q.z), face = (a, k) => pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * Math.min(1, dt * k);
     if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8));
@@ -74,8 +97,8 @@ function walk(dt) {
     else if (d > (pal.speed ? .25 : .6)) { if (!move(pal, tx - q.x, tz - q.z, dt, d > 1.5 ? 7.5 : 5.6) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, 7.5); }
     else { pal.speed = 0; face(pal.moodT > 0 && pal.mood === 'kiss' ? Math.atan2(p.x - q.x, p.z - q.z) : you.yaw, pal.mood === 'kiss' ? 8 : 4); }
   }
-  action = nearest(); $('act').hidden = !action; if (action && $('act').textContent !== action.text) $('act').textContent = action.text;
-  const gt = finished && p.distanceTo(STOPS[13]) < 10.5 ? 'Show me something to do' : 'Walk me there'; $('guide').hidden = !!action && !finished; if ($('guide').textContent !== gt) $('guide').textContent = gt;
+  action = nearest(); $('act').hidden = !action; if (action && $('actText').textContent !== action.text) $('actText').textContent = action.text;
+  const gt = lit < 12 ? 'Walk me to the next month' : finished ? 'Show me something to do' : 'Walk me to the tower'; $('guide').hidden = !!action || !!route; if ($('guide').textContent !== gt) $('guide').textContent = gt; minimap(dt);
 }
 
 /* ---------- games ---------- */
@@ -91,15 +114,16 @@ function hugging(dt) {
   for (const [c, to, other] of [[you, a, pal], [pal, a + Math.PI, you]]) { c.speed = 0; c.yaw += Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)) * k; c.bones.head.rotation.z = (c === you ? .16 : .16) * on; c.g.updateWorldMatrix(true, true); other.g.updateWorldMatrix(true, true); const m = other.bones.chest.getWorldPosition(V3()); for (const [s, e] of [['L', 1], ['R', -1]]) reach(c, s, V3(m.x + Math.sin(to) * .12 + Math.cos(to) * e * .15, m.y + (c === you ? .08 : -.02), m.z + Math.cos(to) * .12 - Math.sin(to) * e * .15), on); }
   if (hug < 2.3 && (hugging.h = (hugging.h || 0) - dt) < 0) { hugging.h = .28; heart(V3((p.x + q.x) / 2 + Math.random() * .6 - .3, 1.95, (p.z + q.z) / 2), V3(Math.random() * .5 - .25, .75, 0)); }
 }
-// Up over the whole pier and back, with every lamp you lit burning below.
-function takeOff() { enter('story'); ride = { t: 0, pop: 0 }; for (const c of [you, pal]) { c.speed = 0; c.mood = ''; c.moodT = 0; } cat.speed = 0; hug = 0; $('land').hidden = false; Sound.light(); }
-function touchDown() { ride = null; shot = null; $('land').hidden = true; for (const c of [you, pal, cat]) c.lift = 0; const s = SPOTS.balloon; BALLOON.g.position.copy(BALLOON.home); BALLOON.g.rotation.set(0, 0, 0); you.g.position.copy(s.pos); pal.g.position.copy(s.pos).add(V3(.6, 0, .5)); cat.g.position.copy(s.pos).add(V3(-.9, 0, .3)); crumbs.length = 0; yaw = you.yaw = pal.yaw = s.a + 1.7; cameraWork.cut = true; enter('walk'); say('Back on the deck. That was the whole year, from above.'); }
+// Up over the clouds and once around the tower, with every lamp you lit burning below.
+function takeOff(then) { enter('story'); ride = { t: 0, pop: 0, then }; for (const c of [you, pal]) { c.speed = 0; c.mood = ''; c.moodT = 0; } cat.speed = 0; hug = 0; $('land').hidden = false; Sound.light(); }
+function touchDown() { const then = ride.then; ride = null; shot = null; $('land').hidden = true; for (const c of [you, pal, cat]) c.lift = 0; BALLOON.g.position.copy(BALLOON.home); BALLOON.g.rotation.set(0, 0, 0); place(15, gateAngle(3) + TAU / 24); you.yaw = pal.yaw = yaw = gateAngle(3) + TAU / 24; cameraWork.cut = true; enter('walk'); if (then) then(); else say('Back on the plaza. That was the whole year, from above.'); }
+function cannon() { const s = SPOTS.confetti; for (const x of [-.9, .9]) { const q = s.g.localToWorld(V3(x, 1.8, -.6)); confetti(q.clone().add(V3(0, 1.5, 0)), 120, 1.5); burst(q, 0xffe0a0, 24, 5, 3, .6); } Sound.boom(); Sound.good(); cat.joy = 1.6; for (const c of [you, pal]) { c.mood = 'hop'; c.moodT = 1.7; } }
 const LONG = 34; $('land').onclick = () => { if (ride) ride.t = Math.max(ride.t, LONG - 3.2); };
 function balloon(dt) {
   const g = BALLOON.g, h = BALLOON.home; BALLOON.flame.material.opacity = .55 + .35 * Math.sin(time * 13) * Math.sin(time * 7.3);
   if (!ride) { g.position.set(h.x, h.y + Math.sin(time * .9) * .08, h.z); g.rotation.z = Math.sin(time * .7) * .015; return; }
-  const was = g.position.clone(), t = ride.t += dt, out = ease(4, 17, t) * (1 - ease(18, 31, t)), up = ease(1, 9, t) * (1 - ease(26, LONG, t)); g.position.set(h.x + 11 * out, h.y + up * 14 + Math.sin(time * .9) * .15, h.z + out * 168); if (!CALM) { camera.position.add(was.subVectors(g.position, was)); look.add(was); } g.rotation.set(Math.sin(time * .6) * .02, 0, Math.sin(time * .8) * .025);
-  const seat = (c, x, z, yaw, low = 0) => { c.g.position.set(g.position.x + x, 0, g.position.z + z); c.lift = g.position.y + .1 - low; c.yaw = yaw; c.speed = 0; }, a = .2 + t * .03, ca = Math.cos(a), sa = Math.sin(a), lk = you.look.style === 'lifelike' ? .3 : .45; seat(you, -lk * ca, lk * sa, a - .12); seat(pal, lk * ca, -lk * sa, a + .12); seat(cat, sa * .62, ca * .62, a, -.42);
+  const was = g.position.clone(), t = ride.t += dt, go = ease(3, 31, t), out = ease(2, 8, t) * (1 - ease(27, 32, t)), up = ease(1, 9, t) * (1 - ease(26, LONG, t)), th = Math.atan2(h.x, h.z) + go * TAU, rr = Math.hypot(h.x, h.z) + out * 7; g.position.copy(spot(th, rr, h.y + up * 13 + Math.sin(time * .9) * .15)); if (!CALM) { camera.position.add(was.subVectors(g.position, was)); look.add(was); } g.rotation.set(Math.sin(time * .6) * .02, 0, Math.sin(time * .8) * .025);
+  const seat = (c, x, z, yaw, low = 0) => { c.g.position.set(g.position.x + x, 0, g.position.z + z); c.lift = g.position.y + .1 - low; c.yaw = yaw; c.speed = 0; }, a = th + .42 + Math.sin(t * .2) * .12, ca = Math.cos(a), sa = Math.sin(a), lk = you.look.style === 'lifelike' ? .3 : .45; seat(you, -lk * ca, lk * sa, a - .12); seat(pal, lk * ca, -lk * sa, a + .12); seat(cat, sa * .62, ca * .62, a, -.42);
   for (const [at, c, m] of [[3, you, 'wave'], [3.5, pal, 'wave'], [11, pal, 'kiss'], [16, you, 'throw'], [16.3, pal, 'throw'], [24, you, 'wave'], [24.4, pal, 'wave']]) if (t - dt < at && t >= at) { c.mood = m; c.moodT = 1.7; if (m === 'throw') ride.pop = .55; if (m === 'kiss') blow(pal, 1.2); }
   if (ride.pop > 0 && (ride.pop -= dt) <= 0) { confetti(g.position.clone().add(V3(0, 1.8, 0)), 130, 2.5); Sound.good(); }
   const close = ease(6, 9, t) * (1 - ease(19, 22, t)), D = 15 - 8.6 * close + (camera.aspect < 1 ? 5 - 2 * close : 0); shot = { pos: g.position.clone().add(V3(Math.sin(a) * D, 3.4 + 5.5 * (1 - close) * ease(1, 6, t), Math.cos(a) * D)), at: g.position.clone().add(V3(0, 2.6 - 1.3 * close, 0)), k: 3 };
@@ -111,20 +135,24 @@ function kisses(dt) { for (const c of [you, pal]) if (c.kiss > 0 && (c.kiss -= d
 const plane = new T.Plane(), ray = new T.Raycaster(), hit = V3(), reticle = mesh(scene, 'ring', glowMat(0xffffff), 0, -50, 0, .22, .22, .22, false);
 function openStage(center, a, def, n, done) {
   const g = new T.Group(), root = new T.Group(); root.position.copy(center); root.rotation.y = a + Math.PI; root.add(g); g.position.set(0, 0, .5); scene.add(root);
-  const s = stage = { root, g, n, got: 0, left: n, done, over: 0, p: { x: 0, y: 1.5 }, held: false, auto: false, cool: 0, pips: n,
+  const s = stage = { root, g, n, got: 0, left: n, done, over: 0, p: { x: 0, y: 1.5 }, notes: M.notes || window.MEMORIES.notes, couple: [you, pal], held: false, auto: false, cool: 0, pips: n,
     mesh: (G, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, parent) => mesh(parent || g, G, m, x, y, z, sx, sy, sz),
     group() { const q = new T.Group(); g.add(q); return q; },
     burst(x, y, c, k = 12, sp = 2.4, gr = 4, z = 0) { root.updateMatrixWorld(); burst(g.localToWorld(V3(x, y, z)), c, k, sp, gr, .8); },
     hint: t => $('brief').querySelector('p').textContent = t,
-    point(quiet) { if (!this.left) return; this.got++; this.left--; if (!quiet) Sound.good(); [...$('pips').children].forEach((e, i) => e.className = i < this.got ? 'on' : ''); if (!this.left) this.over = .9; } };
+    point(quiet) { if (!this.left) return; this.got++; this.left--; if (!quiet) Sound.good(); [...$('pips').children].forEach((e, i) => e.className = i < this.got ? 'on' : ''); if (!this.left) this.over = def.rest || .9; } };
   root.updateMatrixWorld(true); plane.setFromNormalAndCoplanarPoint(V3(0, 0, 1).applyAxisAngle(V3(0, 1, 0), root.rotation.y), g.localToWorld(V3()));
   $('brief').querySelector('h2').textContent = def.name; s.hint(def.how); $('pips').replaceChildren(...Array.from({ length: n || 0 }, () => document.createElement('i')));
-  for (const [c, x] of [[you, -2.9], [pal, 2.9]]) { c.g.position.copy(root.localToWorld(V3(x, 0, 1.5))); c.yaw = a + (x < 0 ? -.5 : .5); c.speed = 0; }
+  for (const [c, x] of def.dance ? [[you, -.48], [pal, .48]] : [[you, -3.1], [pal, 3.1]]) { c.g.position.copy(root.localToWorld(V3(x, 0, 1.3))); c.yaw = a + Math.PI + (x < 0 ? 1 : -1) * (def.dance ? .45 : 1.2); c.speed = 0; } cat.g.position.copy(root.localToWorld(V3(3.9, 0, 2))); cat.yaw = a + Math.PI - .5;
   const D = Math.max(10.5, 3.9 / (Math.tan(Math.PI / 8) * camera.aspect)); shot = { pos: root.localToWorld(V3(0, 3.4 + D * .05, D)), at: root.localToWorld(V3(0, 2.75, 0)) };
-  s.play = def.make(s); enter('game'); $('leave').textContent = n ? 'Step away' : 'Done'; return s;
+  LAMPS.forEach(l => l.sign.visible = Math.hypot(l.w.x - center.x, l.w.z - center.z) > 7); s.play = def.make(s); enter('game'); $('leave').textContent = n ? 'Step away' : 'Done'; return s;
 }
-function closeStage() { if (!stage) return; scene.remove(stage.root); stage.root.traverse(o => { if (o.isSprite) o.material.dispose(); }); stage = null; shot = null; reticle.position.y = -50; }
-function startGame(i) { const c = STOPS[i + 1]; openStage(c, LAMPS[i].a, GAMES[i], GAMES[i].n, () => { closeStage(); setLit(i + 1); Sound.light(); burst(LAMPS[i].w.clone().setY(3.4), LAMP_COLORS[i], 70, 5, 2, 1.6); you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 1.6; cat.joy = 1.6; confetti(LAMPS[i].w.clone().setY(3.4), 70, 2); enter('story'); const w = LAMPS[i]; shot = { pos: w.w.clone().add(V3(Math.sin(w.a + Math.PI) * 9, 4, Math.cos(w.a + Math.PI) * 9)), at: w.w.clone().setY(2.8) }; setTimeout(() => openCard(i), CALM ? 300 : 1700); }); }
+function closeStage() { if (!stage) return; scene.remove(stage.root); stage.root.traverse(o => { if (o.isSprite) o.material.dispose(); }); stage = null; shot = null; reticle.position.y = -50; LAMPS.forEach(l => l.sign.visible = true); }
+function startGame(i) { if (GAMES[i].ride) return takeOff(() => complete(i)); openStage(spot(gateAngle(i), 15.4), gateAngle(i), GAMES[i], GAMES[i].n, () => { closeStage(); complete(i); }); }
+function complete(i) {
+  done[i] = true; setDone(done); Sound.light(); const w = LAMPS[i]; place(14.6, w.a); you.yaw = pal.yaw = w.a + Math.PI; yaw = w.a; you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 1.6; cat.joy = 1.6; confetti(w.w.clone().setY(5), 90, 3);
+  enter('story'); const q = spot(w.a + .1, 7.5, 2.6); shot = { pos: q, at: w.w.clone().setY(3.3) }; for (const f of [0, .4]) setTimeout(() => burst(w.w.clone().setY(6.3), LAMP_COLORS[i], 70, 5, 2, 1.6), f * 1000); setTimeout(() => openCard(i), CALM ? 300 : 1900);
+}
 function startPastime(k) { const c = SPOTS[k]; openStage(c.pos, c.a, PASTIMES[k], 0, null); }
 function updateGame(dt) {
   const s = stage; if (!s) return;
@@ -137,28 +165,30 @@ function updateGame(dt) {
 }
 function press() { if (!stage || stage.over || stage.held) return; stage.held = true; stage.play.down?.(stage.p.x, stage.p.y); }
 function release() { if (!stage?.held) return; stage.held = false; if (!stage.over) stage.play.up?.(); }
-function leave() { const pos = stage.root.position.clone(), a = stage.root.rotation.y; closeStage(); if (finished) { you.g.position.copy(pos).add(V3(Math.sin(a), 0, Math.cos(a))); } enter('walk'); }
+function leave() { const q = stage.root.position, a = Math.atan2(q.x, q.z); closeStage(); place(14.4, a); you.yaw = pal.yaw = yaw = a; enter('walk'); }
 
 /* ---------- memories, letter, midnight ---------- */
 let cardBack = false;
 function openCard(i, again) {
-  cardBack = again; const c = $('card'), m = M.months[i], cv = c.querySelector('canvas'), im = c.querySelector('img'), fallback = () => { im.hidden = true; cv.hidden = false; paintMemory(cv, i, [lookOf(M, 'you'), lookOf(M, 'partner')]); };
+  cardBack = again; const c = $('card'), m = M.months[i], cv = c.querySelector('canvas'), im = c.querySelector('img'), fallback = () => { im.hidden = true; cv.hidden = false; const go = () => paintMemory(cv, i, [lookOf(M, 'you'), lookOf(M, 'partner')]); go(); if (waiting()) Promise.all(loading).then(go); };
   c.querySelector('h2').textContent = m.title || MONTHS[i]; c.querySelector('p').textContent = m.text; if (m.photo) { im.onerror = fallback; im.src = m.photo; im.alt = m.title; im.hidden = false; cv.hidden = true; } else fallback();
   $('cardOk').textContent = again ? 'Close' : 'Keep walking'; if (!c.open) c.showModal();
 }
-$('card').addEventListener('close', () => { if (cardBack || mode !== 'story') return; shot = null; enter('walk'); say(lit === 12 ? 'Every lamp is lit. The lighthouse is waiting.' : `A bridge is rising toward ${MONTHS[lit]}.`); });
+$('card').addEventListener('close', () => { if (cardBack || mode !== 'story') return; shot = null; enter('walk'); say(lit === 12 ? 'All twelve are lit. Come to the tower door; something is waiting for you.' : lit === 11 ? 'One more month to go.' : `${12 - lit} more to go, in any order you like.`, 5); });
 $('cardOk').onclick = () => $('card').close();
 function openLetter() { const L = M.letter, c = $('letter'); c.querySelector('h2').textContent = L.greeting; c.querySelector('p').textContent = L.body; c.querySelector('strong').textContent = L.signoff; c.showModal(); }
 $('letterOk').onclick = () => { $('letter').close(); midnight(); };
+const PARTY = spot(ARRIVE, 8), front = (r, y, side = 0) => spot(ARRIVE, r, y).add(V3(Math.cos(ARRIVE) * side, 0, -Math.sin(ARRIVE) * side));
 function midnight() {
-  enter('story'); const b = STOPS[13]; you.g.position.set(b.x - .9, 0, b.z + 6); pal.g.position.set(b.x + .9, 0, b.z + 6); you.yaw = Math.PI - .25; pal.yaw = Math.PI + .25; you.speed = pal.speed = 0;
-  const D = camera.aspect < 1 ? 36 : 33; counting = true; shot = { pos: V3(b.x + 3, 4.2, b.z + D), at: V3(b.x, camera.aspect < 1 ? 7 : 6.5, b.z) };
-  let n = 10; const tick = () => { if (n) { $('count').hidden = false; $('count').textContent = n; Sound.bell(10 - n, .25); n--; setTimeout(tick, 1000); } else { $('count').hidden = true; finished = true; save(); Sound.light(); fire = 26; cat.g.position.set(b.x + 2.1, 0, b.z + 6.3); cat.yaw = 0; you.yaw = .25; pal.yaw = -.25; shot = camera.aspect < 1 ? { pos: V3(b.x, 3.2, b.z + 17), at: V3(b.x, 1.3, b.z + 6) } : { pos: V3(b.x + 1.5, 2.6, b.z + 17.5), at: V3(b.x, 1.9, b.z + 6) }; cat.joy = 3; confetti(you.g.position.clone().add(V3(.9, 3, 1)), 240, 9); you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 2.2; setTimeout(() => { if (mode === 'story' && finished) { you.mood = pal.mood = 'dance'; you.moodT = pal.moodT = 12; } }, 2300); const f = $('finale'); f.querySelector('h2').textContent = `Happy ${+M.year + 1}, ${M.you}`; f.querySelector('p').textContent = `Thirteen lamps, one year, and the next one starts now.`; f.hidden = false; $('stay').focus(); } }; setTimeout(tick, 1400);
+  enter('story'); place(8, ARRIVE); you.yaw = ARRIVE + Math.PI + .2; pal.yaw = ARRIVE + Math.PI - .2; counting = true; const tall = camera.aspect < 1; shot = { pos: front(tall ? 41 : 34, 5), at: V3(0, tall ? 11 : 10, 0) };
+  let n = 10; const tick = () => { if (n) { $('count').hidden = false; $('count').textContent = n; Sound.bell(10 - n, .25); n--; setTimeout(tick, 1000); } else {
+    $('count').hidden = true; finished = true; save(); Sound.light(); Sound.tone(82, 4, .3, 'sine'); fire = 26; const turn = ARRIVE; you.yaw = turn + .25; pal.yaw = turn - .25; cat.g.position.copy(front(8.4, 0, 2.3)); cat.yaw = turn; shot = tall ? { pos: front(19.4, 3), at: front(8, 1.5) } : { pos: front(18, 2.5, 1), at: front(8, .95) }; cat.joy = 3; confetti(PARTY.clone().setY(3), 240, 9); you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 2.2;
+    setTimeout(() => { if (mode === 'story' && finished) { you.mood = pal.mood = 'dance'; you.moodT = pal.moodT = 12; } }, 2300); const f = $('finale'); f.querySelector('h2').textContent = `Happy ${+M.year + 1}, ${M.you}`; f.querySelector('p').textContent = `Twelve months behind us, and the next one starts now.`; f.hidden = false; $('stay').focus(); } }; setTimeout(tick, 2200);
 }
-$('stay').onclick = () => { $('finale').hidden = true; shot = null; yaw = Math.PI; enter('walk'); say('There are four things to do around the lighthouse, and any lamp below opens its memory again.', 7); };
+$('stay').onclick = () => { $('finale').hidden = true; shot = null; place(11.5); you.yaw = pal.yaw = yaw; enter('walk'); say('The plaza is yours now. Play the bells, throw a wish, ride the balloon, or open any month again.', 7); };
 function openWish() { $('wishText').value = ''; $('wish').showModal(); }
 function sendWish() {
-  const t = $('wishText').value.trim(); $('wish').close(); if (!t) return; const g = new T.Group(), p = SPOTS.wish; g.position.copy(p.pos).add(V3(Math.sin(p.a) * 6, .5, Math.cos(p.a) * 6)); mesh(g, 'cyl', glowMat(0xffc08a), 0, 0, 0, .6, 1.2, .6, false); glow(g, 0xff9f60, 4.5); label(g, t, .8, 0, 1.3, 0, '#ffffff'); scene.add(g); g.visible = false; wishes.push({ g, t: -.6 }); if (wishes.length > 12) scene.remove(wishes.shift().g);
+  const t = $('wishText').value.trim(); $('wish').close(); if (!t) return; const g = new T.Group(), p = SPOTS.wish; g.position.copy(spot(p.a, 24, .8)); mesh(g, 'cyl', glowMat(0xffc08a), 0, 0, 0, .6, 1.2, .6, false); glow(g, 0xff9f60, 4.5); label(g, t, .8, 0, 1.3, 0, '#ffffff'); scene.add(g); g.visible = false; wishes.push({ g, t: -.6 }); if (wishes.length > 12) scene.remove(wishes.shift().g);
   for (const c of [you, pal]) { c.mood = 'throw'; c.moodT = 1.7; } Sound.light(); yaw = p.a; you.yaw = p.a; pitch = -.25; dragged = 9; say('Up it goes.');
 }
 $('wishOk').onclick = sendWish; $('wishText').onkeydown = e => { if (e.key === 'Enter') sendWish(); }; document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
@@ -169,23 +199,34 @@ MONTHS.forEach((m, i) => $('e-month').add(new Option(m, i))); const mon = () => 
 const LK = ['body', 'hairStyle', 'hair', 'skin', 'outfit', 'clothes', 'scarf'], who = () => $('e-who').value;
 $('e-style').oninput = e => { M.style = e.target.value; dress(); keep(); };
 for (const k of LK) $('l-' + k).oninput = e => { M.looks ||= {}; (M.looks[who()] ||= lookOf(M, who()))[k] = e.target.value; dress(); keep(); };
-const fillLook = () => { $('e-style').value = M.style === 'lifelike' ? 'lifelike' : 'storybook'; const L = lookOf(M, who()); for (const k of LK) $('l-' + k).value = L[k]; }; $('e-who').onchange = fillLook;
-function fill() { fillLook(); for (const k in F) $('e-' + k).value = F[k].reduce((o, p) => o[p], M); $('e-title').value = mon().title; $('e-text').value = mon().text; $('e-photo').value = ''; $('e-nophoto').hidden = !mon().photo; }
+const fillLook = () => { $('e-style').value = M.style === "storybook" ? "storybook" : "lifelike"; const L = lookOf(M, who()); for (const k of LK) $('l-' + k).value = L[k]; }; $('e-who').onchange = fillLook;
+function fill() { fillLook(); for (const k in F) $('e-' + k).value = F[k].reduce((o, p) => o[p], M); $('e-notes').value = (M.notes || window.MEMORIES.notes).join('\n'); $('e-title').value = mon().title; $('e-text').value = mon().text; $('e-photo').value = ''; $('e-nophoto').hidden = !mon().photo; }
 const keep = () => { names(); $('e-note').textContent = store.set('memories', M) ? 'Saved in this browser.' : 'This browser has no room left to keep that. It will last until you close the page.'; };
 for (const k in F) $('e-' + k).oninput = e => { const p = F[k]; (p[1] ? M[p[0]] : M)[p[1] || p[0]] = k === 'year' ? +e.target.value || M.year : e.target.value; keep(); };
 $('e-title').oninput = e => { mon().title = e.target.value; keep(); }; $('e-text').oninput = e => { mon().text = e.target.value; keep(); }; $('e-month').onchange = fill;
 $('e-photo').onchange = async e => { const f = e.target.files[0], m = mon(); if (!f) return; try { const b = await createImageBitmap(f), k = Math.min(1, 900 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); m.photo = c.toDataURL('image/jpeg', .8); keep(); $('e-nophoto').hidden = false; } catch { $('e-note').textContent = 'That picture could not be opened. Try a JPEG or PNG.'; } };
 $('e-nophoto').onclick = () => { mon().photo = ''; keep(); fill(); };
 $('e-copy').onclick = async () => { try { await navigator.clipboard.writeText('window.MEMORIES = ' + JSON.stringify(M, null, 2) + ';\n'); $('e-note').textContent = 'Copied. Paste it over everything in memories.js.'; } catch { $('e-note').textContent = 'Copying is blocked in this browser.'; } };
-$('e-reset').onclick = e => { if (e.target.dataset.sure) { M = copy(window.MEMORIES); store.set('memories', null); dress(); names(); fill(); $('e-note').textContent = 'Back to the original words.'; delete e.target.dataset.sure; e.target.textContent = 'Undo all changes'; } else { e.target.dataset.sure = 1; e.target.textContent = 'Really undo everything?'; } };
+$('e-reset').onclick = e => { if (e.target.dataset.sure) { M = copy(window.MEMORIES); store.set('memories', null); dress(); names(); setDone(done, true); fill(); $('e-note').textContent = 'Back to the original words.'; delete e.target.dataset.sure; e.target.textContent = 'Undo all changes'; } else { e.target.dataset.sure = 1; e.target.textContent = 'Really undo everything?'; } };
+$('e-notes').oninput = e => { M.notes = e.target.value.split('\n').map(q => q.trim()).filter(Boolean).slice(0, 5); keep(); }; $('edit').addEventListener('close', () => setDone(done, true));
 $('personalise').onclick = () => { fill(); $('e-note').textContent = ''; $('edit').showModal(); };
 
 /* ---------- buttons, keys, touch ---------- */
-$('begin').onclick = () => { Sound.start(); enter('walk'); canvas.focus(); say(finished ? 'Welcome back.' : matchMedia('(pointer:coarse)').matches ? 'Use the stick to walk, drag to look around.' : 'Walk with WASD or the arrow keys, or click the deck. Drag to look around.', 7); };
-$('restart').onclick = () => { finished = counting = false; fire = 0; setLit(0, true); place(0); you.yaw = -.3; pal.yaw = -.6; cameraWork.cut = true; $('restart').hidden = true; $('begin').textContent = 'Start walking'; };
+// The way in: one long pass around the island and past the clock, ending at your shoulders.
+const FLY = 10.5, legs = [[.5, 74, 13, 9], [-.35, 50, 10, 8], [-1.6, 37, 13, 9], [-2.9, 17.5, 17, 14.5], [-4.1, 12.5, 16.2, 14.5], [-5.25, 17, 8.5, 6]], track = V3(), aimAt = V3();
+function chase() { const h = 3.5, d = 7.6, p = you.g.position; return { pos: V3(p.x - Math.sin(yaw) * d, h, p.z - Math.cos(yaw) * d), at: V3(p.x + Math.sin(yaw) * 2.5, 2.3, p.z + Math.cos(yaw) * 2.5) }; }
+function arrive() { intro = null; $('over').hidden = true; cameraWork.cut = CALM; enter('walk'); canvas.focus(); say(matchMedia('(pointer:coarse)').matches ? 'Use the stick to walk, drag to look around.' : 'Walk with W A S D or the arrow keys. Drag to look around.', 6); setTimeout(() => mode === 'walk' && !finished && say('Twelve gates, twelve months. Start with any of them.', 5), 6500); }
+function flyIn(dt) {
+  if (!intro) return; intro.t += dt; const t = intro.t, e = chase(), n = Math.round(Math.hypot(e.pos.x, e.pos.z) * 10) / 10, end = [ARRIVE - TAU, n, e.pos.y, 0], L = [...legs, end], u = clamp(t / FLY, 0, 1); let q = u * u * (3 - 2 * u) * .55 + u * .45; q *= L.length - 1; const k = Math.min(L.length - 2, Math.floor(q)), f = q - k, at = (c, j) => { const P = i => L[clamp(i, 0, L.length - 1)][j], a = P(c - 1), b = P(c), d = P(c + 1), g = P(c + 2); return .5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - g) * f * f + (3 * b - a - 3 * d + g) * f * f * f); };
+  track.copy(spot(at(k, 0), at(k, 1) * (camera.aspect < 1 && k < 2 ? 1.15 : 1), at(k, 2))); aimAt.set(0, at(k, 3), 0).lerp(e.at, ease(.78, .98, u)); camera.position.copy(track); look.copy(aimAt); camera.lookAt(look); $('over').classList.toggle('on', t > 2.6 && t < 7.4); if (t >= FLY) arrive();
+}
+$('skip').onclick = () => { if (intro) { cameraWork.cut = true; arrive(); } };
+$('begin').onclick = () => { Sound.start(); place(); if (CALM) { cameraWork.cut = true; return arrive(); } enter('story'); intro = { t: 0 }; $('over').hidden = false; $('skip').focus(); };
+$('restart').onclick = () => { finished = counting = false; fire = 0; setLit(0, true); place(); cameraWork.cut = true; $('restart').hidden = true; $('begin').textContent = 'Step onto the plaza'; };
+$('months').onclick = () => $('list').showModal(); $('bMoves').onclick = e => { const v = $('emotes').hidden = !$('emotes').hidden; $('bMoves').ariaExpanded = !v; };
 $('act').onclick = () => action?.run(); $('guide').onclick = guide; $('leave').onclick = leave; $('assist').onclick = () => { if (stage) stage.auto = true; };
-$('bSound').onclick = e => { const v = Sound.toggle(); e.target.textContent = v ? 'Sound on' : 'Sound off'; e.target.ariaPressed = v; };
-$('bTwo').onclick = e => { two = !two; e.target.ariaPressed = two; say(two ? `${M.you} walks with WASD, ${M.partner} with the arrow keys.` : `${M.partner} will follow along again.`, 5); };
+$('bSound').onclick = e => { const v = Sound.toggle(); $('bSound').ariaPressed = v; say(v ? 'Sound on' : 'Sound off', 1.5); };
+$('bTwo').onclick = e => { two = !two; $('bTwo').ariaPressed = two; say(two ? `${M.you} walks with WASD, ${M.partner} with the arrow keys.` : `${M.partner} will follow along again.`, 5); };
 $('bHide').onclick = () => { $('hud').hidden = true; $('show').hidden = false; }; $('show').onclick = () => { $('hud').hidden = false; $('show').hidden = true; };
 const emote = e => {
   if (hug > 0) return; Sound.good(); cat.joy = e === 'hop' || e === 'dance' ? 1.6 : 0;
@@ -202,7 +243,7 @@ const cast = e => { ray.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 -
 const point = e => { if (!stage) return; cast(e); if (ray.ray.intersectPlane(plane, hit)) { stage.g.worldToLocal(hit); stage.p.x = clamp(hit.x, -3.3, 3.3); stage.p.y = clamp(hit.y, .2, 5.3); stage.reticle = false; reticle.position.y = -50; } };
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); if (mode === 'game') { if (!stage.auto) { point(e); press(); } } else if (mode === 'walk') drag = { x: e.clientX, y: e.clientY, far: 0 }; });
 canvas.addEventListener('pointermove', e => { if (mode === 'game') { if (!stage.auto) point(e); } else if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); if (drag.far > 6) { yaw -= dx * .006; pitch = clamp(pitch + dy * .004, -.45, .5); dragged = 2.5; } drag.x = e.clientX; drag.y = e.clientY; } });
-const end = e => { if (mode === 'game') { if (!stage?.auto) release(); } else if (drag && drag.far < 7 && e.type === 'pointerup') { cast(e); const d = ray.ray.intersectPlane(new T.Plane(V3(0, 1, 0), 0), hit); if (d && hit.distanceTo(you.g.position) < 30) { route = null; goal = { x: hit.x, z: hit.z }; } } drag = null; }; canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+const end = e => { if (mode === 'game') { if (!stage?.auto) release(); } else if (drag && drag.far < 7 && e.type === 'pointerup') { cast(e); const d = ray.ray.intersectPlane(new T.Plane(V3(0, 1, 0), 0), hit); if (d && hit.distanceTo(you.g.position) < 40 && canStand(hit.x, hit.z)) routeTo(hit.x, hit.z); } drag = null; }; canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
 { const el = $('stick'), nub = el.firstElementChild, set = e => { const r = el.getBoundingClientRect(); let x = (e.clientX - r.left - 52) / 42, y = (e.clientY - r.top - 52) / 42; const l = Math.max(1, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; nub.style.transform = `translate(${stick.x * 30}px,${stick.y * 30}px)`; }, off = () => { stick.x = stick.y = 0; nub.style.transform = ''; }; el.onpointerdown = e => { el.setPointerCapture(e.pointerId); set(e); }; el.onpointermove = e => el.hasPointerCapture(e.pointerId) && set(e); el.onpointerup = el.onpointercancel = off; }
 
 /* ---------- each frame ---------- */
@@ -210,34 +251,43 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', resize);
 function cameraWork(dt) {
   let pos, at, k = CALM ? 1 : Math.min(1, dt * 2.6); const fov = mode === 'game' ? 45 : camera.aspect < .8 ? 56 : 45; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  tower.visible = mode !== 'game'; const p = you.g.position; if (shot) { ({ pos, at } = shot); if (shot.k) k = CALM ? 1 : Math.min(1, dt * shot.k); }
-  else if (mode === 'title') { const a = CALM ? .5 : .5 + Math.sin(time * .1) * .2, wide = camera.aspect > 1; pos = V3(p.x + (wide ? 0 : .8) - Math.sin(a) * (wide ? 2.6 : 3.4), 1.75, p.z + Math.cos(a) * (wide ? 4.5 : 5.6)); at = V3(p.x + (wide ? -.5 : .45), wide ? 1.35 : 1.05, p.z - .5); }
-  else { let d = 8.6 + (two ? p.distanceTo(pal.g.position) * .5 : 0); const c = two ? p.clone().lerp(pal.g.position, .5) : p, h = 4.1 + pitch * 7, b = STOPS[13]; for (let q = 1; q < d; q += .3) if (Math.hypot(c.x - Math.sin(yaw) * q - b.x, c.z - Math.cos(yaw) * q - b.z) < 3.3) { d = Math.max(1.5, q); break; } pos = V3(c.x - Math.sin(yaw) * d, Math.max(.8, h), c.z - Math.cos(yaw) * d); at = V3(c.x + Math.sin(yaw) * 2.5, 1.7 - pitch * 5, c.z + Math.cos(yaw) * 2.5); k = CALM ? 1 : Math.min(1, dt * 5); }
+  tower.visible = mode !== 'game'; if (intro) return; const p = you.g.position; if (shot) { ({ pos, at } = shot); if (shot.k) k = CALM ? 1 : Math.min(1, dt * shot.k); }
+  else if (mode === 'title') { const a = .5 + (CALM ? 0 : Math.sin(time * .05) * .12), w = camera.aspect < 1; legs[0][0] = a; pos = spot(a, w ? 85 : 74, 13); at = V3(0, 9, 0); k = 1; }
+  else {
+    let d = 7.6 + (two ? p.distanceTo(pal.g.position) * .5 : 0); const c = two ? p.clone().lerp(pal.g.position, .5) : p, sx = Math.sin(yaw), sz = Math.cos(yaw), full = d;
+    for (let q = 1; q < d; q += .25) { const x = c.x - sx * q, z = c.z - sz * q; if (Math.hypot(x, z) < TOWER_R + .7 || q > 1.5 && PILLARS.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < .42)) { d = Math.max(2, q - .3); break; } } const near = 1 - d / full;
+    pos = V3(c.x - sx * d, Math.max(.8, 3.5 + near * .9 + pitch * 7), c.z - sz * d); at = V3(c.x + sx * 2.5 * (1 - near), 2.3 - near * 1.3 - pitch * 6, c.z + sz * 2.5 * (1 - near)); k = CALM ? 1 : Math.min(1, dt * 5); const out = Math.hypot(pos.x, pos.z) > 18.8; LAMPS.forEach(l => l.sign.visible = !out || l.w.distanceTo(pos) > 6);   // a hanging picture never blocks the view
+  }
   if (cameraWork.cut) { k = 1; cameraWork.cut = false; } camera.position.lerp(pos, k); look.lerp(at, k); camera.lookAt(look);
 }
 function atmosphere(dt) {
-  const z = clamp(-you.g.position.z / 15, 0, 13), i = Math.min(12, Math.floor(z)), f = z - i; Sound.month(Math.round(Math.min(12, z))); hour.forEach((c, k) => c.copy(HOURS[i][k]).lerp(HOURS[i + 1][k], f).lerp(MIDNIGHT[k], night * clamp(z - 12, 0, 1))); night += ((finished || counting ? 1 : 0) - night) * Math.min(1, dt * .5); scene.fog.color.copy(hour[1]).lerp(hour[0], .22); sun.color.copy(hour[3]).lerp(WHITE, .55); hemi.color.copy(sun.color); hemi.groundColor.copy(hour[2]); lightFromSky(z + night * 2);
-  const p = stage ? stage.root.position : you.g.position; sun.target.position.copy(p); sun.position.set(p.x + 11, 22, p.z + 13); sky.position.copy(camera.position); sky.material.uniforms.t.value = water.material.uniforms.t.value = time; water.position.x = p.x; water.position.z = p.z;
-  let best = null, bd = 1e9; LAMPS.forEach((l, n) => { l.on += (l.goal - l.on) * Math.min(1, dt * 2.2); l.head.emissiveIntensity = l.on * 1.5; l.halo.material.opacity = l.on * (.6 + Math.sin(time * 2 + n) * .05); lampU[n].w = l.on; const d = l.w.distanceTo(p); if (d < bd) bd = d, best = l; });
-  nearLight.position.copy(best.w).setY(3.4); nearLight.color.set(best.c); nearLight.intensity = best.on * 26; const b = lampU[12].w += ((finished ? 1 : 0) - lampU[12].w) * Math.min(1, dt * 1.5); bigHead.emissiveIntensity = b * 1.4; bigHalo.material.opacity = b * .8; beamMat.opacity = b * .13; beams.rotation.y = time * .5;
-  floats.forEach(q => { q.g.position.y = -.78 + Math.sin(time * 1.3 + q.p) * .07; q.g.rotation.z = Math.sin(time + q.p) * .08; });
+  prog += (lit / 4 - prog) * Math.min(1, dt * .6); const i = Math.min(2, Math.floor(prog)), f = clamp(prog - i, 0, 1); Sound.month(lit); hour.forEach((c, k) => c.copy(EVENING[i][k]).lerp(EVENING[i + 1][k], f).lerp(MIDNIGHT[k], night)); night += ((finished || counting ? 1 : 0) - night) * Math.min(1, dt * .5); scene.fog.color.copy(hour[1]).lerp(hour[0], .22); sun.color.copy(hour[3]).lerp(WHITE, .5); hemi.color.copy(sun.color); hemi.groundColor.copy(hour[2]); lightFromSky(prog + night * 2);
+  sun.target.position.set(0, 4, 0); sun.position.set(20, 40, 24); sky.position.copy(camera.position); sky.material.uniforms.t.value = clouds.material.uniforms.t.value = time; const p = stage ? stage.root.position : you.g.position, dusk = .25 + prog * .2 + night * .15;
+  let best = null, bd = 1e9; LAMPS.forEach((l, n) => { l.on += (l.goal - l.on) * Math.min(1, dt * 2.2); l.head.emissiveIntensity = .08 + l.on * 1.5; l.halo.material.opacity = l.on * (.6 + Math.sin(time * 2 + n) * .05); l.beam.material.opacity = (1 - l.goal) * (.34 + Math.sin(time * 1.6 + n) * .08) * (mode === 'walk' || intro ? 1 : .4); WINDOWS[n].emissiveIntensity = l.on * 1.3; l.sign.rotation.x = Math.sin(time * 1.1 + n * 1.7) * .05; l.sign.rotation.z = Math.sin(time * .8 + n) * .018; const d = l.w.distanceTo(p); if (d < bd) bd = d, best = l; });
+  nearLight.position.copy(best.w).setY(5); nearLight.color.set(best.c); nearLight.intensity = best.on * 30; const b = atmosphere.b = (atmosphere.b || 0) + ((finished ? 1 : 0) - (atmosphere.b || 0)) * Math.min(1, dt * 1.5); starHead.emissiveIntensity = .5 + b; bigHalo.material.opacity = .35 + b * .5; beamMat.opacity = b * .14; beams.rotation.y = time * .5; star.rotation.y = time * .4;
+  const want = finished ? 12 : counting ? 11.99 : Math.min(lit, 11.97); clock += (want - clock) * Math.min(1, dt * 1.4); setClock(clock); bigBell.rotation.z = Math.sin(time * 3) * .25 * clamp(fire / 20, 0, 1); ISLETS.forEach(q => { q.g.position.y = q.y + Math.sin(time * .3 + q.p) * .6; }); puffs.forEach(q => { q.a += dt * .0016; q.m.position.x = Math.sin(q.a) * q.r; q.m.position.z = Math.cos(q.a) * q.r; q.m.material.color.copy(hour[3]).lerp(WHITE, .45 - night * .3).lerp(hour[1], .12); });
 }
-function fireworks(dt) { if (fire <= 0) return; fire -= dt; if ((fireworks.w = (fireworks.w || 0) - dt) < 0) { fireworks.w = .35 + Math.random() * .5; const b = STOPS[13], c = [0xff7f9f, 0xffdb5c, 0x6ff0d8, 0xd59bff, 0xffa24d][Math.random() * 5 | 0], p = V3(b.x + Math.random() * 34 - 17, 8 + Math.random() * 12, b.z - 8 - Math.random() * 10); burst(p, c, 110, 9, 3, 1.9); burst(p, 0xffffff, 24, 4, 3, 1.2); Sound.boom(); } }
+const mapCtx = $('map').getContext('2d'); let mapT = 0;
+function minimap(dt) {
+  if ((mapT -= dt) > 0) return; mapT = .08; const x = mapCtx, S = 176, C = S / 2, k = 78 / PLAZA, to = route?.at(-1) || goal; x.clearRect(0, 0, S, S); x.fillStyle = '#34123fe0'; x.beginPath(); x.arc(C, C, 86, 0, 7); x.fill(); x.strokeStyle = '#7d4b82'; x.lineWidth = 3; x.beginPath(); x.arc(C, C, 78, 0, 7); x.stroke(); x.fillStyle = '#ffe6e0'; x.beginPath(); x.arc(C, C, 10, 0, 7); x.fill();
+  LAMPS.forEach((l, i) => { x.beginPath(); x.arc(C + l.w.x * k, C + l.w.z * k, 7.5, 0, 7); const c = '#' + tmpC.set(l.c).getHexString(); if (done[i]) { x.fillStyle = c; x.fill(); } else { x.strokeStyle = c; x.lineWidth = 3; x.stroke(); } }); if (to) { x.fillStyle = '#ff8a70'; x.beginPath(); x.arc(C + to.x * k, C + to.z * k, 5, 0, 7); x.fill(); }
+  const p = you.g.position; x.save(); x.translate(C + p.x * k, C + p.z * k); x.rotate(Math.PI - you.yaw); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -13); x.lineTo(9, 9); x.lineTo(0, 4); x.lineTo(-9, 9); x.fill(); x.restore();
+}
+function fireworks(dt) { if (fire <= 0) return; fire -= dt; if ((fireworks.w = (fireworks.w || 0) - dt) < 0) { fireworks.w = .35 + Math.random() * .5; const c = [0xff7f9f, 0xffdb5c, 0x6ff0d8, 0xd59bff, 0xffa24d][Math.random() * 5 | 0], q = Math.atan2(-camera.position.x, -camera.position.z) + (Math.random() - .5) * 1.1, p = spot(q, 14 + Math.random() * 14, 12 + Math.random() * 16); burst(p, c, 110, 9, 3, 1.9); burst(p, 0xffffff, 24, 4, 3, 1.2); Sound.boom(); } }
 function step(dt) {
-  time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); if (mode === 'walk') catWalk(dt); else if (!ride) cat.speed = 0; balloon(dt); raisePlanks(lit, dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); hugging(dt); holdHands(you, pal, mode !== 'game' && !ride && hug <= 0, dt); cat.animate(time, dt); kisses(dt); updateBits(dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
-  wishes = wishes.filter(w => { w.t += dt; if (w.t < 0) return true; if (!w.g.visible) { w.g.visible = true; confetti(you.g.position.clone().setY(1.9), 40, 1); } w.g.position.y += dt * 5 * Math.max(0, 1 - w.t); w.g.position.y += dt * (.9 + w.t * .02); w.g.position.x += Math.sin(w.t * .6) * dt * .3; if (w.t > 60) scene.remove(w.g); return w.t <= 60; }); cameraWork(dt);
+  time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); if (mode === 'walk') catWalk(dt); else if (!ride) cat.speed = 0; balloon(dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); hugging(dt); holdHands(you, pal, mode !== 'game' && !ride && hug <= 0, dt); cat.animate(time, dt); kisses(dt); updateBits(dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
+  wishes = wishes.filter(w => { w.t += dt; if (w.t < 0) return true; if (!w.g.visible) { w.g.visible = true; confetti(you.g.position.clone().setY(1.9), 40, 1); } w.g.position.y += dt * 5 * Math.max(0, 1 - w.t); w.g.position.y += dt * (.9 + w.t * .02); w.g.position.x += Math.sin(w.t * .6) * dt * .3; if (w.t > 60) scene.remove(w.g); return w.t <= 60; }); cameraWork(dt); flyIn(dt);
 }
 // If a device cannot keep up, draw fewer pixels, then drop to plain shadows.
 let slow = 0, seen = 0; function pace(ms) { if (document.hidden || ms > 400 || ++seen < 30) return; slow += (ms - slow) * .05; if (seen % 60 || slow < 30) return; const r = renderer.getPixelRatio(); if (r > .8) { renderer.setPixelRatio(Math.max(.75, r * .8)); resize(); slow = 16; } else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; slow = 16; } }
 let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); pace(now - last); last = now; step(dt); renderer.render(scene, camera); }
 
-function boot(d = {}) {
-  const p = d.lit !== undefined ? d : store.get('progress') || {}; finished = !!p.finished; setLit(clamp(p.lit | 0, 0, 12), true); place(finished ? 13 : lit); names();
-  $('begin').textContent = 'Start walking'; $('begin').disabled = $('personalise').disabled = false;
-  if (lit || finished) { $('restart').hidden = false; $('begin').textContent = finished ? 'Back to the lighthouse' : `Carry on to ${lit < 12 ? MONTHS[lit] : 'the lighthouse'}`; }
-  you.yaw = -.3; pal.yaw = -.6; resize(); cameraWork.cut = true; if (d.walking) enter('walk'); requestAnimationFrame(frame);
+async function boot(d = {}) {
+  const p = d.done || d.lit !== undefined ? d : store.get('progress') || {}; finished = !!p.finished; names(); setDone(p.done || Array.from({ length: 12 }, (_, i) => i < (p.lit | 0)), true); place(); resize(); cameraWork.cut = true; requestAnimationFrame(frame);
+  if (lookOf(M, 'you').style === 'lifelike') await Promise.race([getLifelike().then(() => new Promise(f => setTimeout(f, 50))).then(() => Promise.all(loading)), new Promise(f => setTimeout(f, 20000))]).catch(() => {}), setDone(done, true);
+  $('begin').textContent = lit || finished ? 'Back to the plaza' : 'Step onto the plaza'; $('begin').disabled = $('personalise').disabled = false; $('restart').hidden = !(lit || finished); if (d.walking) enter('walk');
 }
-document.fonts?.load?.('76px Caprasimo').catch(() => {});
-window.TWELVE = { step, get s() { return { lit, finished, mode, stage, action, you, pal }; }, setLit, place, guide, camera };   // handy from the console and in tests
+document.fonts?.load?.('76px Caprasimo').then(() => LAMPS.forEach((_, i) => hang(i)), () => {});
+window.TWELVE = { step, get s() { return { lit, finished, mode, stage, action, you, pal }; }, setLit, place, guide, camera, startGame, takeOff, midnight, flyTo(t) { intro = { t }; }, set pitch(v) { pitch = v; }, set yaw(v) { yaw = v; }, get done() { return done; } };   // handy from the console and in tests
 window.claude?.hot?.ready ? window.claude.hot.ready(d => boot(d || {})) : boot(window.claude?.hot?.data ?? {});
 }

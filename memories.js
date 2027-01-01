@@ -2,33 +2,43 @@
 // the photos/ folder, and point `photo` at them, e.g. photo: "photos/jan.jpg".
 // A month with no photo gets a painted scene instead.
 window.MEMORIES = {
+  v: 2,
   you: "Wren",          // the person you are giving this to
   partner: "Juniper",   // you
   year: 2026,           // the year you are looking back on
-  // body: woman or man. hairStyle: long, bob, short, bun or curly. outfit: coat, jacket or jumper.
-  // style: storybook (big heads, round faces) or lifelike (natural proportions, a larger download).
-  style: "storybook",
+  // style: lifelike (real proportions, a 6 MB download) or storybook (big heads, round faces).
+  // body: woman or man. hairStyle: long, bob, short, bun or curly.
+  // outfit: skirt, shirt, coat, jacket or jumper.
+  style: "lifelike",
   looks: {
-    you:     { body: "woman", hairStyle: "long",  hair: "#4a2a1c", skin: "#dba583", outfit: "coat",   clothes: "#a32e45", scarf: "#e9d8bd" },
-    partner: { body: "man",   hairStyle: "short", hair: "#2b1d16", skin: "#c9946f", outfit: "jacket", clothes: "#2f5f5a", scarf: "#c98a35" }
+    you:     { body: "woman", hairStyle: "long",  hair: "#4a2a1c", skin: "#dba583", outfit: "skirt", clothes: "#d9962e", scarf: "#e9d8bd" },
+    partner: { body: "man",   hairStyle: "short", hair: "#2b1d16", skin: "#c9946f", outfit: "shirt", clothes: "#2c3d63", scarf: "#c98a35" }
   },
+  // The five notes hidden in February.
+  notes: [
+    "You hum when you cook. Please never stop.",
+    "I still have the ticket from our first film.",
+    "You make waiting for the bus feel like an outing.",
+    "I like who I am when you are in the room.",
+    "Look up. I am probably already smiling at you."
+  ],
   months: [
-    { title: "The first cold walk",   text: "You said ten minutes. We were out for three hours and came home with one glove each.", photo: "" },
-    { title: "Soup for two",          text: "The fancy place was full, so we made soup and lit every candle we owned.", photo: "" },
-    { title: "The kite that got away", text: "Somewhere over the allotments there is still a very free kite.", photo: "" },
-    { title: "One umbrella",          text: "It covered exactly one and a half people. You took the half.", photo: "" },
-    { title: "Balcony garden",        text: "Five pots, four tomatoes, and a speech for every one of them.", photo: "" },
-    { title: "The slow boat",         text: "We paddled in a perfect circle and called it a tour.", photo: "" },
-    { title: "Salt in everything",    text: "Sand in the sandwiches, sand in the car, and the best swim of the year.", photo: "" },
-    { title: "On the roof",           text: "You made up the names of all the stars, and I have never corrected you.", photo: "" },
-    { title: "Our song, badly",       text: "We danced in the kitchen until the neighbours joined in by knocking.", photo: "" },
-    { title: "Lost in the fog",       text: "The map was upside down. The cafe we found instead was better.", photo: "" },
-    { title: "Blankets",              text: "A whole weekend of nothing at all. I would do it again tomorrow.", photo: "" },
-    { title: "Home early",            text: "Snow, the long way back, and your hand in my pocket.", photo: "" }
+    { title: "The first bell",       text: "We missed the countdown because you were telling me a story. It was a better start to the year.", photo: "" },
+    { title: "Little notes",         text: "You found the one in your coat pocket in February. I had hidden it there in November.", photo: "" },
+    { title: "The first warm days",  text: "Coats off by noon, coats back on by two. We planted everything far too early.", photo: "" },
+    { title: "The balloon ride",     text: "You said you were not scared. You held my sleeve the whole way up, and then you would not come down.", photo: "" },
+    { title: "The long weekend",     text: "No plans, one kite, and a field to ourselves for three days.", photo: "" },
+    { title: "Rainy days",           text: "The umbrella gave up before we did. We walked home slowly anyway.", photo: "" },
+    { title: "A wish to fly",        text: "We each sent one up. I will not tell you mine, but it is going well so far.", photo: "" },
+    { title: "Our dance",            text: "No music, no floor, no idea what we were doing. Easily my favourite dance.", photo: "" },
+    { title: "Late talks",           text: "We only sat down for ten minutes. Then it was four in the morning and we had named half the sky.", photo: "" },
+    { title: "The time capsule",     text: "One letter each, sealed until we are old. You peeked. I saw you.", photo: "" },
+    { title: "Festival lights",      text: "We got lost twice following the lanterns, and neither of us minded.", photo: "" },
+    { title: "The toast",            text: "To burnt dinners, late trains, and every ordinary Tuesday with you.", photo: "" }
   ],
   letter: {
     greeting: "Dear Wren,",
-    body: "That was our year. Twelve lamps, and you were standing next to me at every one.\n\nI don't remember all of it in order. I remember you laughing in the rain, and the soup, and the kite.\n\nThere is one lamp left. I wanted us to light it together.",
+    body: "That was our year. Twelve months, and you were standing next to me in every one.\n\nI don't remember all of it in order. I remember the rain, and the kite, and you holding my sleeve in the balloon.\n\nThe clock is almost at midnight. I wanted us to hear it together.",
     signoff: "Always, Juniper"
   }
 };

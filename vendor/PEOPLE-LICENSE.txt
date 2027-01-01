@@ -1,6 +1,6 @@
 people/shapes.js and people/skins.js were made from the files described below, taken from
 the npm package ara3d-data 1.4.0. They were reshaped, merged, cropped and recoloured.
-The long coat's skirt and belt, the scarf and all movement were made for this page.
+The pleated skirt, the long coat's skirt and belt, the scarf and all movement were made for this page.
 No motion capture data is used.
 
 The package's own notice:

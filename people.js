@@ -3,10 +3,10 @@
 // (human anatomy, skin and clothing from MakeHuman, CC0) and only download if that look is chosen.
 // Every colour and style comes from memories.js.
 const LOOKS = {
-  you: { body: 'woman', hairStyle: 'long', hair: '#4a2a1c', skin: '#dba583', outfit: 'coat', clothes: '#a32e45', scarf: '#e9d8bd' },
-  partner: { body: 'man', hairStyle: 'short', hair: '#2b1d16', skin: '#c9946f', outfit: 'jacket', clothes: '#2f5f5a', scarf: '#c98a35' }
+  you: { body: 'woman', hairStyle: 'long', hair: '#4a2a1c', skin: '#dba583', outfit: 'skirt', clothes: '#d9962e', scarf: '#e9d8bd' },
+  partner: { body: 'man', hairStyle: 'short', hair: '#2b1d16', skin: '#c9946f', outfit: 'shirt', clothes: '#2c3d63', scarf: '#c98a35' }
 };
-const lookOf = (M, who) => ({ ...LOOKS[who], ...(M.looks?.[who] || {}), style: M.style === 'lifelike' ? 'lifelike' : 'storybook' });
+const lookOf = (M, who) => ({ ...LOOKS[who], ...(M.looks?.[who] || {}), style: M.style === 'storybook' ? 'storybook' : 'lifelike' });
 const ease = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const pick = (v, list) => list.includes(v) ? v : list[0];
 const TALL = 1.17, DEG = Math.PI / 180;
@@ -45,10 +45,10 @@ function shape(part, body, piece) {
 }
 
 /* ---------- pictures ---------- */
-const pics = {}, loading = [];
+const pics = {}, loading = []; let settled = 0; const waiting = () => settled < loading.length;
 function pic(name, colour = true) {
   if (pics[name]) return pics[name];
-  let done; loading.push(new Promise(r => done = r));
+  let done; loading.push(new Promise(r => done = () => { settled++; r(); }));
   const t = new T.TextureLoader().load(PEOPLE_PICS[name], done, undefined, done);
   if (colour) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return pics[name] = t;
 }
@@ -81,26 +81,27 @@ function person(look, home = scene) {
     const model = c.model = new T.Group(); model.scale.setScalar(TALL); model.position.y = -PEOPLE.ground[body] * TALL; g.add(model);
     const B = c.bones = {}, list = PEOPLE.bones.map(([name, parent], i) => { const b = B[name] = new T.Bone(); b.position.copy(rest[i]); if (parent >= 0) { b.position.sub(rest[parent]); B[PEOPLE.bones[parent][0]].add(b); } else model.add(b); return b; });
     const skeleton = c.skeleton = new T.Skeleton(list, rest.map(p => new T.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
-    c.hips = B.hips.position.clone(); B.head.scale.setScalar(1.05); if (body === 'man') { B.handL.scale.setScalar(.9); B.handR.scale.setScalar(.9); }
+    c.hips = B.hips.position.clone(); B.head.scale.setScalar(body === 'man' ? 1.2 : 1.24); if (body === 'man') { B.handL.scale.setScalar(.9); B.handR.scale.setScalar(.9); }
     const wear = (part, piece, settings) => {
       const m = new T.SkinnedMesh(shape(part, body, piece), new T.MeshStandardMaterial({ roughness: .85, envMapIntensity: .8, ...settings }));
       m.bind(skeleton, new T.Matrix4()); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; model.add(m);
       if (m.morphTargetInfluences) c.faces.push(m.morphTargetInfluences); return m;
     };
     const dyed = (name, hex) => ({ map: pic(name), color: new T.Color(hex) });
-    const outfit = pick(look.outfit, ['coat', 'jacket', 'jumper']), style = pick(look.hairStyle, ['long', 'bob', 'short', 'bun', 'curly']);
-    const part = outfit === 'coat' ? 'coat-' + body : outfit, bumps = { normalMap: pic(part + '-nor', false) };
+    const outfit = pick(look.outfit, ['skirt', 'shirt', 'coat', 'jacket', 'jumper']), base = outfit === 'skirt' ? 'jumper' : outfit, style = pick(look.hairStyle, ['long', 'bob', 'short', 'bun', 'curly']);
+    const part = outfit === 'coat' ? 'coat-' + body : base, bumps = { normalMap: pic(part + '-nor', false) };
     const skin = skinOf(body, look.skin);
-    wear('body', outfit + '-' + body, { color: skin.color, map: pic(skin.map), roughness: .56, bumpMap: pic(skin.map), bumpScale: 1.2 });
+    wear('body', base + '-' + body, { color: skin.color, map: pic(skin.map), roughness: .6, bumpMap: pic(skin.map), bumpScale: .5 });
     wear('eyes', 'eyes', { map: pic('eyes'), roughness: .06, envMapIntensity: 1.1, color: new T.Color('#e9e4e0') }).castShadow = false;
     const brow = new T.Color(look.hair).multiplyScalar(.9);
     wear('brow-' + body, 'brow-' + body, { map: pic('brow-' + body), color: brow, transparent: true, depthWrite: false, side: T.DoubleSide }).castShadow = false;
     wear('lash-' + body, 'lash-' + body, { map: pic('lash-' + body), color: new T.Color('#1a0f0c'), transparent: true, depthWrite: false, side: T.DoubleSide }).castShadow = false;
-    wear(part, 'cloth', { map: pic(part + '-cloth'), ...bumps, side: T.DoubleSide });
+    const dark = outfit === 'skirt' ? '#3d3549' : outfit === 'shirt' ? '#5a5462' : '#ffffff'; wear(part, 'cloth', { map: pic(part + '-cloth'), color: dark, ...bumps, side: T.DoubleSide });
+    if (outfit === 'skirt') wear('skirt', 'skirt', { color: '#2f2c4c', roughness: .9, side: T.DoubleSide });
     wear(part, 'dye', { ...dyed(part + '-dye', look.clothes), ...bumps, side: T.DoubleSide, roughness: .92 });
     if (outfit === 'coat') { wear(part, 'belt', { color: new T.Color(look.clothes).multiplyScalar(.55), roughness: .8, side: T.DoubleSide }); wear(part, 'metal', { color: '#b9935a', metalness: .9, roughness: .35, side: T.DoubleSide }); }
     wear('shoes', 'shoes', { map: pic('shoes'), roughness: .5 });
-    wear('scarf', 'scarf', { color: look.scarf, roughness: 1, bumpMap: KNIT, bumpScale: 3, side: T.DoubleSide });
+    if (!['skirt', 'shirt'].includes(outfit)) wear('scarf', 'scarf', { color: look.scarf, roughness: 1, bumpMap: KNIT, bumpScale: 3, side: T.DoubleSide });
     // Hair is drawn twice: solid strands first, then the soft wisps at the edges.
     const strands = { map: pic('hair-' + style), color: new T.Color(look.hair).multiplyScalar(1.7), side: T.DoubleSide, roughness: .58, envMapIntensity: .6 };
     wear('hair-' + style, 'hair-' + style, { ...strands, alphaTest: .55 });
@@ -206,13 +207,13 @@ function holdHands(a, b, allowed, dt) {
 /* ---------- the same two people, photographed for months without a photo ---------- */
 const prints = {};
 function paintPerson(x, px, y, h, look, lean) {
-  const key = JSON.stringify(look) + (lean > 0), W = 300, H = 600;
-  if (!prints[key]) {
+  const key = JSON.stringify(look) + (lean > 0) + !!BYTES, W = 300, H = 600;
+  if (!prints[key] || prints[key].draft) {   // a draft was painted before its pictures had arrived
     const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }), s = new T.Scene(), cam = new T.PerspectiveCamera(20, W / H, .1, 20), sunny = new T.DirectionalLight('#ffe2c4', 2.6);
     r.setSize(W, H, false); r.toneMapping = T.ACESFilmicToneMapping; sunny.position.set(-2, 3, 4); s.add(new T.HemisphereLight('#fff3ea', '#a07f86', 2.2), sunny);
     const c = person(look, s); c.g.visible = true; c.yaw = lean > 0 ? .35 : -.35; c.smile = 1; c.blink = 9; c.glance = lean > 0 ? 25 : -25; animateFolk(c, 1, .0001); c.smile = 1; c.faces.forEach(f => f[1] = 1);
     cam.position.set(0, 1.15, 6.4); cam.lookAt(0, 1.06, 0); r.render(s, cam);
-    const copy = prints[key] = document.createElement('canvas'); copy.width = W; copy.height = H; copy.getContext('2d').drawImage(r.domElement, 0, 0); r.dispose(); r.forceContextLoss();
+    const copy = prints[key] = document.createElement('canvas'); copy.width = W; copy.height = H; copy.getContext('2d').drawImage(r.domElement, 0, 0); copy.draft = waiting(); r.dispose(); r.forceContextLoss();
   }
   const k = h / (H * .94); x.save(); x.translate(px, y); x.rotate(lean); x.drawImage(prints[key], -W * k / 2, -H * k * .975, W * k, H * k); x.restore();
 }

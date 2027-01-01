@@ -68,7 +68,7 @@ function dressCute(c, look) {
   const put = (bone, g, m, x, y, z = 0, sx = 1, sy = sx, sz = sx) => { const o = mesh(B[bone], g, m, 0, 0, 0, sx, sy, sz); o.position.set(x, y, z).sub(at(bone)); return o; };
   const lathe = (pts, flat = .84) => new T.LatheGeometry(new T.CatmullRomCurve3(pts.map(([r, y]) => V3(r, y, 0))).getPoints(28).map(p => new T.Vector2(Math.max(.001, p.x), p.y)), 40).scale(1, 1, flat);
   const limb = (bone, m, a, b, r0, r1) => { const p = at(a), q = at(b), v = q.clone().sub(p), L = v.length(), g = new T.CylinderGeometry(r0, r1, L, 20, 1, true), o = put(bone, g, m, (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); o.quaternion.setFromUnitVectors(V3(0, -1, 0), v.normalize()); put(bone, 'ball', m, p.x, p.y, p.z, r0); put(bone, 'ball', m, q.x, q.y, q.z, r1); };
-  const outfit = pick(look.outfit, ['coat', 'jacket', 'jumper']), style = pick(look.hairStyle, ['long', 'bob', 'short', 'bun', 'curly']), girl = look.body !== 'man';
+  const outfit = pick({ skirt: 'coat', shirt: 'jacket' }[look.outfit] || look.outfit, ['coat', 'jacket', 'jumper']), style = pick(look.hairStyle, ['long', 'bob', 'short', 'bun', 'curly']), girl = look.body !== 'man';
   const knit = KNIT.clone(); knit.repeat.set(9, 5); knit.needsUpdate = true;
   const skin = M(look.skin, { roughness: .5 }), cloth = M(look.clothes, outfit === 'jumper' ? { bumpMap: knit, bumpScale: 2.5, roughness: .95 } : { roughness: .85 }), dark = M(new T.Color(look.clothes).multiplyScalar(.55)), legs = M(outfit === 'coat' ? '#3a2c44' : '#2f4a7c'), shoe = M('#8a4a30', { roughness: .4 }), sole = M('#f3e6d6'), wool = M(look.scarf, { bumpMap: knit, bumpScale: 3, roughness: 1 }), gold = M('#e0ad5c', { metalness: .7, roughness: .3 }), cream = M('#fff1e2');
 
