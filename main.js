@@ -7,6 +7,7 @@ let M = store.get('memories') || copy(window.MEMORIES);
 let lit = 0, finished = false, mode = 'title', two = false;   // mode: title, walk, game, card, story
 const you = person(lookOf(M, 'you')), pal = person(lookOf(M, 'partner'));
 const dress = () => { you.dress(lookOf(M, 'you')); pal.dress(lookOf(M, 'partner')); };
+you.mate = pal; pal.mate = you;
 const keys = new Set(), stick = { x: 0, y: 0 };
 let goal = null, route = null, yaw = 0, pitch = 0, drag = null, dragged = 0, stepT = 0, time = 0, stage = null, shot = null, fire = 0, look = V3(0, 1, -4), wishes = [], sayT, counting = false, night = 0;
 const MIDNIGHT = ['#120a38', '#8a3484', '#24134f', '#e3bfe6'].map(c => new T.Color(c));
@@ -126,7 +127,7 @@ $('wishOk').onclick = sendWish; $('wishText').onkeydown = e => { if (e.key === '
 /* ---------- make it yours ---------- */
 const F = { you: ['you'], partner: ['partner'], year: ['year'], greeting: ['letter', 'greeting'], body: ['letter', 'body'], signoff: ['letter', 'signoff'] };
 MONTHS.forEach((m, i) => $('e-month').add(new Option(m, i))); const mon = () => M.months[+$('e-month').value];
-const LK = ['hairStyle', 'hair', 'skin', 'outfit', 'clothes', 'scarf'], who = () => $('e-who').value;
+const LK = ['body', 'hairStyle', 'hair', 'skin', 'outfit', 'clothes', 'scarf'], who = () => $('e-who').value;
 for (const k of LK) $('l-' + k).oninput = e => { M.looks ||= {}; (M.looks[who()] ||= lookOf(M, who()))[k] = e.target.value; dress(); keep(); };
 const fillLook = () => { const L = lookOf(M, who()); for (const k of LK) $('l-' + k).value = L[k]; }; $('e-who').onchange = fillLook;
 function fill() { fillLook(); for (const k in F) $('e-' + k).value = F[k].reduce((o, p) => o[p], M); $('e-title').value = mon().title; $('e-text').value = mon().text; $('e-photo').value = ''; $('e-nophoto').hidden = !mon().photo; }
@@ -188,6 +189,7 @@ let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Mat
 
 function boot(d = {}) {
   const p = d.lit !== undefined ? d : store.get('progress') || {}; finished = !!p.finished; setLit(clamp(p.lit | 0, 0, 12), true); place(finished ? 13 : lit); names();
+  $('begin').textContent = 'Start walking'; $('begin').disabled = $('personalise').disabled = false;
   if (lit || finished) { $('restart').hidden = false; $('begin').textContent = finished ? 'Back to the lighthouse' : `Carry on to ${lit < 12 ? MONTHS[lit] : 'the lighthouse'}`; }
   you.yaw = -.3; pal.yaw = -.6; resize(); cameraWork.cut = true; if (d.walking) enter('walk'); requestAnimationFrame(frame);
 }

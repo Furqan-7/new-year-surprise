@@ -16,8 +16,8 @@
     <h1>Twelve Lamps</h1>
     <p id="dedication"></p>
     <div class="row">
-      <button id="begin" class="main">Start walking</button>
-      <button id="personalise">Make it yours</button>
+      <button id="begin" class="main" disabled>Getting ready…</button>
+      <button id="personalise" disabled>Make it yours</button>
     </div>
     <button id="restart" class="link" hidden>Start again from January</button>
   </div>
@@ -63,9 +63,10 @@
   <label>Year to look back on<input id="e-year" type="number" min="1900" max="2999"></label></div>
  <h3>How you look</h3>
   <div class="two"><label>Person<select id="e-who"><option value="you">Them</option><option value="partner">You</option></select></label>
-  <label>Hair<select id="l-hairStyle"><option value="long">Long</option><option value="short">Short</option><option value="bun">Bun</option><option value="curly">Curly</option></select></label>
+  <label>Body<select id="l-body"><option value="woman">Woman</option><option value="man">Man</option></select></label>
+  <label>Hair<select id="l-hairStyle"><option value="long">Long</option><option value="bob">Bob</option><option value="short">Short</option><option value="bun">Bun</option><option value="curly">Curly</option></select></label>
   <label>Hair colour<input type="color" id="l-hair"></label><label>Skin<input type="color" id="l-skin"></label>
-  <label>Outfit<select id="l-outfit"><option value="coat">Long coat</option><option value="jacket">Jacket</option></select></label>
+  <label>Outfit<select id="l-outfit"><option value="coat">Long coat</option><option value="jacket">Jacket and jeans</option><option value="jumper">Jumper and jeans</option></select></label>
   <label>Outfit colour<input type="color" id="l-clothes"></label><label>Scarf colour<input type="color" id="l-scarf"></label></div>
   <h3>Your year</h3><label>Month<select id="e-month"></select></label>
   <label>Memory title<input id="e-title" maxlength="60"></label>
@@ -86,6 +87,8 @@
 <script src="memories.js"></script>
 <script src="sound.js"></script>
 <script src="world.js"></script>
+<script src="people/shapes.js"></script>
+<script src="people/skins.js"></script>
 <script src="people.js"></script>
 <script src="games.js"></script>
 <script src="main.js"></script>

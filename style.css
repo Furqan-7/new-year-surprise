@@ -68,3 +68,5 @@ input,textarea,select{font:400 16px/1.4 Figtree,system-ui,sans-serif;color:var(-
 @media(max-height:520px){#emotes{display:flex;bottom:70px}#say{top:60px}#foot{gap:4px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 input[type=color]{padding:5px;cursor:pointer}#edit h3{margin:24px 0 0;font-size:18px}
+
+button:disabled { opacity: .7; cursor: progress; }

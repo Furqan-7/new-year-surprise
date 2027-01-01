@@ -2,7 +2,7 @@
 
 A 3D year-in-review gift. A couple walks a pier across a lagoon. Each month has a lamp, a short game and a photo memory; lighting a lamp raises the next bridge. At the end: a letter, a midnight countdown and fireworks, then three things to do around the lighthouse.
 
-Everything here is original: the characters, world, games, writing and music (synthesised in `sound.js`). The only library is three.js, in `vendor/`.
+The world, games, writing and music (synthesised in `sound.js`) are original. The couple's bodies, faces, hair and most of their clothes are built from MakeHuman's public domain (CC0) models; the long coat, scarf and all movement were made for this page. The only library is three.js. Licences are in `vendor/`.
 
 ## Run it
 
@@ -10,7 +10,7 @@ Open `index.html` in a browser. There is no build step. To host it, serve this f
 
 ## Make it yours
 
-Edit `memories.js`: names, year, how you both look (hair, skin, clothes), twelve titles and captions, and the letter. Put pictures in `photos/` and set `photo: "photos/jan.jpg"`. A month with no photo gets a painted scene.
+Edit `memories.js`: names, year, how you both look (body, hair, skin, clothes), twelve titles and captions, and the letter. Put pictures in `photos/` and set `photo: "photos/jan.jpg"`. A month with no photo gets a painted scene.
 
 "Make it yours" on the title screen previews changes in your own browser. **Copy memories.js** gives you the finished file, photos included, to paste over the original.
 
@@ -37,4 +37,4 @@ Also: gestures, two players on one keyboard, photo view, sound switch, and progr
 
 ## Files
 
-`world.js` scenery, `people.js` the couple, `games.js` the games, `main.js` the story and controls, `sound.js` music and effects, `style.css` the panels.
+`world.js` scenery, `people.js` dresses and moves the couple, `people/` their shapes and textures (about 6 MB, generated, not for editing by hand), `games.js` the games, `main.js` the story and controls, `sound.js` music and effects, `style.css` the panels.
