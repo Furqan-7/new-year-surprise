@@ -6,6 +6,8 @@ window.MEMORIES = {
   partner: "Juniper",   // you
   year: 2026,           // the year you are looking back on
   // body: woman or man. hairStyle: long, bob, short, bun or curly. outfit: coat, jacket or jumper.
+  // style: storybook (big heads, round faces) or lifelike (natural proportions, a larger download).
+  style: "storybook",
   looks: {
     you:     { body: "woman", hairStyle: "long",  hair: "#4a2a1c", skin: "#dba583", outfit: "coat",   clothes: "#a32e45", scarf: "#e9d8bd" },
     partner: { body: "man",   hairStyle: "short", hair: "#2b1d16", skin: "#c9946f", outfit: "jacket", clothes: "#2f5f5a", scarf: "#c98a35" }

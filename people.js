@@ -1,17 +1,22 @@
-// The couple. Bodies, faces, clothes and hair come from people/shapes.js and people/skins.js
-// (human anatomy, skin and clothing from MakeHuman, CC0). This file dresses them and moves them.
+// The couple, and how they move. There are two looks: storybook (cute.js) and lifelike.
+// Lifelike bodies, faces, clothes and hair come from people/shapes.js and people/skins.js
+// (human anatomy, skin and clothing from MakeHuman, CC0) and only download if that look is chosen.
 // Every colour and style comes from memories.js.
 const LOOKS = {
   you: { body: 'woman', hairStyle: 'long', hair: '#4a2a1c', skin: '#dba583', outfit: 'coat', clothes: '#a32e45', scarf: '#e9d8bd' },
   partner: { body: 'man', hairStyle: 'short', hair: '#2b1d16', skin: '#c9946f', outfit: 'jacket', clothes: '#2f5f5a', scarf: '#c98a35' }
 };
-const lookOf = (M, who) => ({ ...LOOKS[who], ...(M.looks?.[who] || {}) });
+const lookOf = (M, who) => ({ ...LOOKS[who], ...(M.looks?.[who] || {}), style: M.style === 'lifelike' ? 'lifelike' : 'storybook' });
 const ease = (a, b, v) => { v = Math.max(0, Math.min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 const pick = (v, list) => list.includes(v) ? v : list[0];
 const TALL = 1.17, DEG = Math.PI / 180;
 
 /* ---------- shapes ---------- */
-const BYTES = Uint8Array.from(atob(PEOPLE.blob), c => c.charCodeAt(0)).buffer; PEOPLE.blob = '';
+let BYTES, fetching;
+function getLifelike() {
+  const get = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+  return fetching ||= Promise.all([get('people/shapes.js'), get('people/skins.js')]).then(() => { BYTES = Uint8Array.from(atob(PEOPLE.blob), c => c.charCodeAt(0)).buffer; PEOPLE.blob = ''; }).catch(e => { fetching = null; throw e; });
+}
 const view = (Kind, [offset, count]) => new Kind(BYTES, offset, count);
 const metres = spot => Float32Array.from(view(Int16Array, spot), v => v * PEOPLE.scale);
 const shapes = {};
@@ -69,7 +74,9 @@ function person(look, home = scene) {
   const g = new T.Group(), c = { g, yaw: 0, walk: 0, speed: 0, mood: '', moodT: 0, blink: 2, pose: {}, pace: 0, glance: 0 };
   home.add(g);
   c.dress = look => {
-    g.clear(); c.skeleton?.dispose(); c.faces = [];
+    g.clear(); c.skeleton?.dispose(); c.skeleton = null; c.faces = []; c.pose = {}; c.look = look; c.hold = 0; g.visible = true;
+    const lifelike = look.style === 'lifelike'; if (lifelike && !BYTES) getLifelike().then(() => c.look === look && c.dress(look), () => {});
+    if (!lifelike || !BYTES) return dressCute(c, look);
     const body = pick(look.body, [['short'].includes(look.hairStyle) ? 'man' : 'woman', 'woman', 'man']), rest = PEOPLE.rest[body].map(p => V3(...p));
     const model = c.model = new T.Group(); model.scale.setScalar(TALL); model.position.y = -PEOPLE.ground[body] * TALL; g.add(model);
     const B = c.bones = {}, list = PEOPLE.bones.map(([name, parent], i) => { const b = B[name] = new T.Bone(); b.position.copy(rest[i]); if (parent >= 0) { b.position.sub(rest[parent]); B[PEOPLE.bones[parent][0]].add(b); } else model.add(b); return b; });
@@ -98,15 +105,15 @@ function person(look, home = scene) {
     const strands = { map: pic('hair-' + style), color: new T.Color(look.hair).multiplyScalar(1.7), side: T.DoubleSide, roughness: .58, envMapIntensity: .6 };
     wear('hair-' + style, 'hair-' + style, { ...strands, alphaTest: .55 });
     const wisps = wear('hair-' + style, 'hair-' + style, { ...strands, transparent: true, depthWrite: false, alphaTest: .02 }); wisps.castShadow = false; wisps.renderOrder = 2;
-    setRest(c, rest); c.pose = {};
-    g.visible = false; Promise.all(loading).then(() => g.visible = true);
+    setRest(c, rest, PEOPLE.bones); c.foot = .075; c.sole = .12;
+    g.visible = false; Promise.all(loading).then(() => { if (c.look === look) g.visible = true; });
   };
   c.dress(look); return c;
 }
 
 /* The bodies are modelled with arms and legs apart. Work out how each limb turns to hang naturally. */
-function setRest(c, rest) {
-  const at = name => rest[PEOPLE.bones.findIndex(b => b[0] === name)], way = (a, b) => at(b).clone().sub(at(a)).normalize(), down = (x, z) => V3(x, -1, z).normalize();
+function setRest(c, rest, bones) {
+  const at = name => rest[bones.findIndex(b => b[0] === name)], way = (a, b) => at(b).clone().sub(at(a)).normalize(), down = (x, z) => V3(x, -1, z).normalize();
   c.limbs = ['L', 'R'].map((s, i) => {
     const e = i ? -1 : 1, limb = (top, mid, end, a, b) => { const D = new T.Quaternion().setFromUnitVectors(way(top + s, mid + s), a), E = new T.Quaternion().setFromUnitVectors(way(mid + s, end + s).applyQuaternion(D), b); return { D, Di: D.clone().invert(), ED: E.clone().multiply(D) }; };
     const arm = limb('arm', 'fore', 'hand', down(e * .13, -.04), down(e * .03, .2)), leg = limb('thigh', 'shin', 'foot', down(e * .03, .02), down(e * .015, -.05));
@@ -141,17 +148,20 @@ function animateFolk(c, t, dt) {
     c.moodT -= dt; const m = c.moodT; smile = 1;
     if (c.mood === 'wave') Object.assign(aim, { outR: 62, twistR: 74, swingR: 0, elbowR: 98 + Math.sin(t * 11) * 20, curlR: 4, list: 2 });
     if (c.mood === 'hop') { const j = Math.abs(Math.sin(m * 5.9)); hop = j * .42; for (const s of ['L', 'R']) Object.assign(aim, { ['out' + s]: 55 + 50 * j, ['elbow' + s]: 34, ['twist' + s]: 40, ['hip' + s]: 34 * (1 - j), ['knee' + s]: 64 * (1 - j) + (s === 'R' ? 34 * j : 0), ['ankle' + s]: -28 * (1 - j) + 26 * j }); }
+    if (c.mood === 'throw') { const k = ease(1.6, 1.05, m); for (const s of ['L', 'R']) Object.assign(aim, { ['swing' + s]: 20 + 135 * k, ['elbow' + s]: 75 * (1 - k) + 12, ['knee' + s]: 30 * (1 - k), ['hip' + s]: 15 * (1 - k), ['out' + s]: 10 + 14 * k, ['curl' + s]: 6 }); aim.lean = 6 - 10 * k; }
+    if (c.mood === 'kiss') { const k = ease(1.15, .75, m); Object.assign(aim, { swingR: 62 + 12 * k, outR: 8 + 18 * k, elbowR: 128 - 100 * k, twistR: -25 * (1 - k), curlR: 8, lean: 2 + 5 * k }); }
+    if (c.mood === 'dance') { const b = t * 7, s = Math.sin(b), h = Math.abs(Math.cos(b)); hop = .04 * h; spin = Math.sin(t * 1.75) * .5; Object.assign(aim, { list: 9 * s, yaw: 9 * Math.cos(b), kneeL: 12 + 30 * Math.max(0, s), kneeR: 12 + 30 * Math.max(0, -s), hipL: 6 + 15 * Math.max(0, s), hipR: 6 + 15 * Math.max(0, -s), outL: 38 + 24 * s, outR: 38 - 24 * s, swingL: 25, swingR: 25, elbowL: 88 + 20 * s, elbowR: 88 - 20 * s, twistL: 20, twistR: 20, curlL: 50, curlR: 50 }); }
     if (c.mood === 'spin') { spin = (1 - ease(0, 1.6, m)) * 6.28319; Object.assign(aim, { outL: 62, outR: 62, elbowL: 24, elbowR: 24, hipR: 16, kneeR: 44, ankleR: 18 }); }
   }
   const soft = Math.min(1, dt * (c.moodT > -.5 && c.mood ? 13 : 30)); for (const j in aim) P[j] = P[j] === undefined ? aim[j] : P[j] + (aim[j] - P[j]) * soft;
 
-  let low = 0; const foot = .075;
+  let low = 0; const foot = c.foot;
   c.limbs.forEach(({ s, e, arm, leg, knuckles, thigh, shin }, i) => {
     const hip = -P['hip' + s] * DEG, knee = P['knee' + s] * DEG, ankle = P['ankle' + s] * DEG, tilt = -P.list * DEG;
     B['thigh' + s].quaternion.copy(q(0, hip, -P.yaw * DEG, tilt)).multiply(leg.D);
     B['shin' + s].quaternion.copy(leg.Di).multiply(q(0, knee)).multiply(leg.ED);
     B['foot' + s].quaternion.copy(leg.EDi).multiply(q(0, ankle, e * .1)); const toes = Math.max(0, hip + knee + ankle) * .7; B['toe' + s].quaternion.copy(q(0, -toes));
-    const all = hip + knee + ankle, y = -thigh * Math.cos(hip) - shin * Math.cos(hip + knee) - e * Math.sin(P.list * DEG) * -.1, reach = Math.max(foot * Math.cos(all) + Math.sin(all) * .12, foot * Math.cos(all) - Math.sin(all) * .05);
+    const all = hip + knee + ankle, y = -thigh * Math.cos(hip) - shin * Math.cos(hip + knee) - e * Math.sin(P.list * DEG) * -.1, reach = Math.max(foot * Math.cos(all) + Math.sin(all) * c.sole, foot * Math.cos(all) - Math.sin(all) * .05);
     low = Math.min(low, y - reach); c.tall = thigh + shin + foot;
     const A = q(0, -P['swing' + s] * DEG, 0, e * P['out' + s] * DEG, 'ZXY').multiply(q(1, 0, e * P['twist' + s] * DEG)), flex = q(3, -P['elbow' + s] * DEG, -e * .35 * (1 - Math.min(1, P['twist' + s] / 40)));
     B['arm' + s].quaternion.copy(A).multiply(arm.D); B['fore' + s].quaternion.copy(arm.Di).multiply(flex).multiply(arm.ED); B['hand' + s].quaternion.copy(arm.EDi).multiply(q(2, 0, -e * .75 * (P['twist' + s] > 20 ? 0 : 1), 0)).multiply(arm.HED);
@@ -169,9 +179,28 @@ function animateFolk(c, t, dt) {
   B.neck.rotation.set((-P.lean * .35 + nod * .4) * DEG, c.glance * .35 * DEG, 0); B.head.rotation.set((-P.lean * .5 + nod * .6) * DEG, c.glance * .55 * DEG, -c.glance * .05 * DEG);
   B.eyeL.rotation.y = B.eyeR.rotation.y = Math.max(-.4, Math.min(.4, eye));
 
-  c.g.position.y = hop; c.g.rotation.y = c.yaw + spin;
+  c.g.position.y = hop + (c.lift || 0); c.g.rotation.y = c.yaw + spin;
   if ((c.blink -= dt) < 0) c.blink = 2 + Math.random() * 3.5; const lid = Math.max(0, 1 - Math.abs(c.blink - .09) / .09);
   c.smile = (c.smile || 0) + (smile - (c.smile || 0)) * Math.min(1, dt * 5); for (const f of c.faces) { f[0] = lid; f[1] = c.smile; }
+}
+
+/* ---------- touching: bend an arm so its hand lands on a point ---------- */
+const _a = V3(), _b = V3(), _h = V3(), _u = V3(), _w = V3(), _pole = V3(), _q = new T.Quaternion(), _p = new T.Quaternion(), _r = new T.Quaternion();
+function swivel(bone, from, to, k) { _r.setFromUnitVectors(from.normalize(), to.normalize()); bone.getWorldQuaternion(_q).premultiply(_r); bone.parent.getWorldQuaternion(_p).invert(); bone.quaternion.slerp(_p.multiply(_q), k); bone.updateWorldMatrix(false, true); }
+function reach(c, s, target, k = 1) {
+  const A = c.bones['arm' + s], F = c.bones['fore' + s], H = c.bones['hand' + s]; A.getWorldPosition(_a); F.getWorldPosition(_b); H.getWorldPosition(_h);
+  const l1 = _a.distanceTo(_b), l2 = _b.distanceTo(_h); _w.copy(target).sub(_a); const d = Math.min(_w.length(), (l1 + l2) * .998), bend = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))); _w.normalize();
+  _pole.set(-Math.sin(c.yaw) * .6, -1, -Math.cos(c.yaw) * .6); _pole.addScaledVector(_w, -_pole.dot(_w)).normalize(); _u.copy(_w).multiplyScalar(Math.cos(bend)).addScaledVector(_pole, Math.sin(bend));
+  const end = _a.clone().addScaledVector(_w, d), elbow = _a.clone().addScaledVector(_u, l1); swivel(A, _b.clone().sub(_a), elbow.sub(_a), k);
+  F.getWorldPosition(_b); H.getWorldPosition(_h); swivel(F, _h.sub(_b), end.sub(_b), k);
+}
+// Walking or standing side by side, they hold hands.
+function holdHands(a, b, allowed, dt) {
+  const dx = b.g.position.x - a.g.position.x, dz = b.g.position.z - a.g.position.z, d = Math.hypot(dx, dz), side = y => (dx * Math.cos(y) - dz * Math.sin(y)) / (d || 1), sa = side(a.yaw), sb = side(b.yaw);
+  const ok = allowed && !(a.moodT > 0) && !(b.moodT > 0) && d > .5 && d < 1.3 && sa * sb > 0 && Math.abs(sa) > .72 && Math.abs(sb) > .72; a.hold = (a.hold || 0) + ((ok ? 1 : 0) - (a.hold || 0)) * Math.min(1, dt * 7); if (a.hold < .02 || d > 1.5) return;
+  if (ok) a.holdSide = sa > 0; const s = a.holdSide ? ['L', 'R'] : ['R', 'L'], arms = [a, b].map((c, i) => { c.g.updateWorldMatrix(true, true); const p = c.bones['arm' + s[i]].getWorldPosition(V3()); return { p, l: p.distanceTo(c.bones['fore' + s[i]].getWorldPosition(V3())) + c.bones['fore' + s[i]].getWorldPosition(V3()).distanceTo(c.bones['hand' + s[i]].getWorldPosition(V3())) }; });
+  const mid = arms[0].p.clone().lerp(arms[1].p, .5), gap = arms[0].p.distanceTo(arms[1].p) / 2, l = Math.min(arms[0].l, arms[1].l) * .95; mid.y = Math.min(arms[0].p.y, arms[1].p.y) - Math.sqrt(Math.max(.01, l * l - gap * gap)); mid.x += Math.sin(a.yaw) * .05; mid.z += Math.cos(a.yaw) * .05;
+  reach(a, s[0], mid, a.hold); reach(b, s[1], mid, a.hold);
 }
 
 /* ---------- the same two people, photographed for months without a photo ---------- */

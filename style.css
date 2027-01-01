@@ -27,7 +27,8 @@ h1{font-size:clamp(46px,9vw,84px)}
 #tools button,#emotes button{font-size:14px;padding-inline:14px}
 #say{position:absolute;left:50%;top:76px;transform:translateX(-50%);width:max-content;max-width:min(460px,90vw);background:var(--plum);padding:10px 20px;border-radius:22px;text-align:center;opacity:0;transition:opacity .35s}
 #say.on{opacity:1}
-#emotes{position:absolute;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));display:grid;gap:8px}
+#emotes{position:absolute;right:12px;bottom:calc(112px + env(safe-area-inset-bottom));display:grid;grid-template-columns:auto auto;gap:8px}
+#land{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom))}
 #foot{position:absolute;left:12px;right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px}
 #year{display:flex;background:var(--plum);border-radius:22px;padding:0 6px;max-width:100%}
 #year button{flex:0 1 40px;padding:0;border-radius:0;background:none;font-size:13px;color:#c9a3c9;min-height:44px;display:grid;place-items:center;align-content:center;gap:3px;min-width:25px}

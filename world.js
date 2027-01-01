@@ -194,7 +194,7 @@ const beamMat = new T.MeshBasicMaterial({ color: 0xffe2bd, map: paint(4, 128, c 
 for (const s of [-1, 1]) { const b = mesh(beams, new T.ConeGeometry(5, 60, 24, 1, true), beamMat, 30 * s, 0, 0, 1, 1, 1, false); b.rotation.z = s * Math.PI / 2; }
 lampU[12].set(STOPS[13].x, 0, STOPS[13].z, 0); lampC[12].set(0xffb07a);
 // things to do at the lighthouse
-const SPOTS = { stone: { a: -1.9, name: 'Skip a stone' }, bells: { a: 1.9, name: 'Play the bells' }, wish: { a: Math.PI, name: 'Send up a wish' } };
+const SPOTS = { stone: { a: -1.9, name: 'Skip a stone' }, bells: { a: 1.9, name: 'Play the bells' }, wish: { a: Math.PI, name: 'Send up a wish' }, balloon: { a: -.72, name: 'Ride the balloon' } };
 for (const k in SPOTS) { const s = SPOTS[k]; s.pos = STOPS[13].clone().add(V3(Math.sin(s.a) * 7.2, 0, Math.cos(s.a) * 7.2)); s.g = new T.Group(); s.g.position.copy(s.pos); s.g.rotation.y = s.a + Math.PI; scene.add(s.g); }
 for (let i = 0; i < 7; i++) mesh(SPOTS.stone.g, 'ball', [0xb9a5c9, 0x9784ad, 0xd7c4de][i % 3], -1.6 + rnd(-.4, .4), .12 + (i > 4 ? .2 : 0), -1 + rnd(-.3, .3), .28, .13, .22);
 for (let i = 0; i < 4; i++) { const m = mesh(SPOTS.wish.g, 'cyl', [0xffc08a, 0xff9fb0, 0xffe2a8, 0xffb26b][i], -1.5 + i * .9, .35, -1.3, .3, .7, .3); glow(SPOTS.wish.g, 0xffb070, 1.2, m.position.x, .4, -1.2, .5); }
@@ -232,4 +232,26 @@ function paintMemory(cv, m, looks) {
   if (m === 2) { x.fillStyle = '#ff7f78'; x.beginPath(); x.moveTo(560, 90); x.lineTo(600, 140); x.lineTo(560, 210); x.lineTo(520, 140); x.fill(); x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(560, 210); x.quadraticCurveTo(600, 330, 460, 400); x.stroke(); }
 paintPerson(x, W * .435, H * .96, 300, looks[0], .03); paintPerson(x, W * .565, H * .96, 318, looks[1], -.03);
   if (rain) { x.fillStyle = '#ffd76a'; x.beginPath(); x.arc(W / 2, H * .4, 170, Math.PI, 0); x.fill(); x.fillStyle = '#fff1ea'; x.fillRect(W / 2 - 3, H * .39, 6, 190); }
+}
+
+/* ---------- the balloon, moored by the lighthouse ---------- */
+const BALLOON = (() => {
+  const g = new T.Group(), home = STOPS[13].clone().add(V3(Math.sin(SPOTS.balloon.a) * 12.6, .1, Math.cos(SPOTS.balloon.a) * 12.6)); g.position.copy(home); scene.add(g);
+  const prof = [[.34, 0], [.62, .42], [1.3, 1.35], [2.05, 2.5], [2.42, 3.6], [2.3, 4.7], [1.66, 5.6], [.8, 6.08], [.001, 6.2]], pts = new T.CatmullRomCurve3(prof.map(([x, y]) => V3(x, y, 0))).getPoints(40).map(v => new T.Vector2(Math.max(.001, v.x), v.y)), env = new T.LatheGeometry(pts, 96), q = env.attributes.position, col = [], c = new T.Color();
+  for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getX(i), q.getZ(i)), u = (a / 6.28319 * 12 + 12) % 12, bulge = 1 - .035 * (1 - Math.abs(Math.sin(u * Math.PI))), y = q.getY(i); q.setX(i, q.getX(i) * bulge); q.setZ(i, q.getZ(i) * bulge); c.set(y > 3.15 && y < 3.95 ? '#ffe6c2' : ['#7a3fa0', '#ff8f8a', '#ffd07a', '#4fc2b8'][Math.floor(u) % 4]); col.push(c.r, c.g, c.b); }
+  env.setAttribute('color', new T.Float32BufferAttribute(col, 3)); env.computeVertexNormals(); const silk = mesh(g, env, new T.MeshStandardMaterial({ vertexColors: true, roughness: .55, side: T.DoubleSide, emissive: 0xff9a5c, emissiveIntensity: .08 }), 0, 2.75, 0);
+  const wicker = new T.MeshStandardMaterial({ color: 0xa8713f, map: paint(128, 128, x => { for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const v = (i + j) % 2 ? 235 : 150; x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.roundRect(i * 8, j * 8, 7.4, 6.4, 3); x.fill(); } }), roughness: .9, side: T.DoubleSide }); wicker.map.wrapS = wicker.map.wrapT = T.RepeatWrapping; wicker.map.repeat.set(5, 1);
+  mesh(g, new T.CylinderGeometry(.98, .84, .72, 40, 1, true), wicker, 0, .4, 0); mesh(g, new T.CylinderGeometry(.84, .8, .08, 40), wicker, 0, .06, 0); for (const [y, s] of [[.77, .985], [.06, .84]]) mesh(g, new T.TorusGeometry(s, .055, 10, 48), 0x7a4a2c, 0, y, 0).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .39, p = V3(Math.sin(a) * .95, .78, Math.cos(a) * .95), e = V3(Math.sin(a) * .42, 2.9, Math.cos(a) * .42), v = e.clone().sub(p), m = mesh(g, 'cyl', 0x7a4a2c, ...p.clone().lerp(e, .5).toArray(), .016, v.length(), .016); m.quaternion.setFromUnitVectors(V3(0, 1, 0), v.normalize()); if (i % 2) for (const y of [.15, .42]) mesh(g, 'ball', 0xe8c79a, Math.sin(a) * 1.02, y + .1, Math.cos(a) * 1.02, .13, .17, .13); }
+  mesh(g, 'cyl', 0x5b4a66, 0, 2.42, 0, .11, .2, .11); const flame = glow(g, 0xffa040, 1.5, 0, 2.75, 0, .9); return { g, home, silk, flame };
+})();
+
+/* ---------- confetti and hearts ---------- */
+const FLAKES = 260, flakes = new T.InstancedMesh(new T.PlaneGeometry(.13, .08), new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .45, metalness: .1 }), FLAKES), bits = Array.from({ length: FLAKES }, () => ({ life: 0 })), bitO = new T.Object3D(); flakes.frustumCulled = false; flakes.visible = false; scene.add(flakes);
+let nextBit = 0; function confetti(p, n = 90, wide = 3) { for (let i = 0; i < n; i++) { const k = nextBit++ % FLAKES, b = bits[k]; Object.assign(b, { life: 6 + Math.random() * 3, x: p.x + (Math.random() - .5) * wide, y: p.y + Math.random() * 1.5, z: p.z + (Math.random() - .5) * wide, vx: (Math.random() - .5) * 4, vy: 2 + Math.random() * 3.5, vz: (Math.random() - .5) * 4, r: Math.random() * 6, s: 2 + Math.random() * 5 }); flakes.setColorAt(k, tmpC.set(['#ffd166', '#ff8a8f', '#7fe0d0', '#c79bff', '#fff1d6'][k % 5])); } flakes.instanceColor.needsUpdate = true; flakes.visible = true; }
+const heartTex = paint(96, 96, x => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(48, 84); x.bezierCurveTo(-14, 40, 14, 4, 48, 30); x.bezierCurveTo(82, 4, 110, 40, 48, 84); x.fill(); }), hearts = [];
+function heart(p, v, size = .26) { const m = new T.Sprite(new T.SpriteMaterial({ map: heartTex, color: [0xff5f7e, 0xff8fa8, 0xff7a6b][hearts.length % 3], transparent: true, depthWrite: false, fog: false })); m.position.copy(p); m.scale.setScalar(.01); scene.add(m); hearts.push({ m, v, t: 0, size }); }
+function updateBits(dt) {
+  if (flakes.visible) { let any = false; bits.forEach((b, i) => { if (b.life > 0) { any = true; b.life -= dt; b.vy = Math.max(-1.1, b.vy - 5 * dt); b.vx *= 1 - dt * 1.4; b.vz *= 1 - dt * 1.4; b.x += (b.vx + Math.sin(b.life * 3 + b.r) * .5) * dt; b.y = Math.max(-.7, b.y + b.vy * dt); b.z += b.vz * dt; bitO.position.set(b.x, b.y, b.z); bitO.rotation.set(b.life * b.s, b.r + b.life * 2, b.life * b.s * .6); bitO.scale.setScalar(Math.min(1, b.life)); } else bitO.scale.setScalar(0); bitO.updateMatrix(); flakes.setMatrixAt(i, bitO.matrix); }); flakes.instanceMatrix.needsUpdate = true; flakes.visible = any; }
+  for (let i = hearts.length; i--;) { const h = hearts[i]; h.t += dt; h.m.position.addScaledVector(h.v, dt); h.m.position.x += Math.sin(h.t * 5 + i) * dt * .25; h.m.scale.setScalar(h.size * Math.min(1, h.t * 5)); h.m.material.opacity = Math.min(1, (1.8 - h.t) * 2); if (h.t > 1.8) { scene.remove(h.m); h.m.material.dispose(); hearts.splice(i, 1); } }
 }

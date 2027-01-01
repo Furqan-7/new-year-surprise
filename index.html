@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Twelve Lamps</title>
-<meta name="claude:search" content="A 3D year-in-review gift to walk through. A couple crosses a lagoon pier, plays a short game at each of twelve month lamps, and opens a photo memory at every one. It ends with a letter, a midnight countdown and fireworks. Their hair, skin and clothes, the names, captions, photos and the letter can be changed on the page.">
+<meta name="claude:search" content="A 3D year-in-review gift to walk through. A storybook-style couple and their cat cross a lagoon pier, play a short game at each of twelve month lamps, and open a photo memory at every one. It ends with a letter, a midnight countdown, fireworks and a balloon ride. Their hair, skin and clothes, the names, captions, photos and the letter can be changed on the page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -32,7 +32,7 @@
   <div id="say" role="status"></div>
   <div id="stick" aria-hidden="true"><i></i></div>
   <div id="emotes" role="group" aria-label="Gestures">
-    <button data-e="wave">Wave</button><button data-e="hop">Hop</button><button data-e="spin">Twirl</button>
+    <button data-e="wave">Wave</button><button data-e="hop">Hop</button><button data-e="spin">Twirl</button><button data-e="dance">Dance</button><button data-e="kiss">Kiss</button><button data-e="hug">Hug</button>
   </div>
   <div id="foot">
     <button id="act" class="main" hidden></button>
@@ -40,6 +40,7 @@
     <div id="year" role="group" aria-label="Lamps"></div>
   </div>
 </div>
+<button id="land" hidden>Head back down</button>
 <button id="show" hidden>Show buttons</button>
 
 <div id="play" hidden>
@@ -62,6 +63,7 @@
   <div class="two"><label>Their name<input id="e-you" maxlength="24"></label><label>Your name<input id="e-partner" maxlength="24"></label>
   <label>Year to look back on<input id="e-year" type="number" min="1900" max="2999"></label></div>
  <h3>How you look</h3>
+  <label>Style<select id="e-style"><option value="storybook">Storybook, big heads and round faces</option><option value="lifelike">Lifelike, natural proportions (6 MB download)</option></select></label>
   <div class="two"><label>Person<select id="e-who"><option value="you">Them</option><option value="partner">You</option></select></label>
   <label>Body<select id="l-body"><option value="woman">Woman</option><option value="man">Man</option></select></label>
   <label>Hair<select id="l-hairStyle"><option value="long">Long</option><option value="bob">Bob</option><option value="short">Short</option><option value="bun">Bun</option><option value="curly">Curly</option></select></label>
@@ -87,9 +89,8 @@
 <script src="memories.js"></script>
 <script src="sound.js"></script>
 <script src="world.js"></script>
-<script src="people/shapes.js"></script>
-<script src="people/skins.js"></script>
 <script src="people.js"></script>
+<script src="cute.js"></script>
 <script src="games.js"></script>
 <script src="main.js"></script>
 </body>

@@ -8,6 +8,8 @@ let lit = 0, finished = false, mode = 'title', two = false;   // mode: title, wa
 const you = person(lookOf(M, 'you')), pal = person(lookOf(M, 'partner'));
 const dress = () => { you.dress(lookOf(M, 'you')); pal.dress(lookOf(M, 'partner')); };
 you.mate = pal; pal.mate = you;
+const cat = pet(), crumbs = [];   // the cat walks where you walked
+let hug = 0, ride = null;
 const keys = new Set(), stick = { x: 0, y: 0 };
 let goal = null, route = null, yaw = 0, pitch = 0, drag = null, dragged = 0, stepT = 0, time = 0, stage = null, shot = null, fire = 0, look = V3(0, 1, -4), wishes = [], sayT, counting = false, night = 0;
 const MIDNIGHT = ['#120a38', '#8a3484', '#24134f', '#e3bfe6'].map(c => new T.Color(c));
@@ -24,8 +26,8 @@ function drawYear() {
 function say(t, s = 4) { $('say').textContent = t; $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), s * 1000); }
 function names() { $('dedication').textContent = `For ${M.you}, from ${M.partner}. A walk back through ${M.year}, one lamp at a time.`; $('assist').textContent = `Let ${M.partner} do it`; }
 function place(i) {
-  const p = STOPS[i], d = i === 13 ? { x: 0, z: 7.5 } : { x: 0, z: 1.2 }; you.g.position.set(p.x + d.x, 0, p.z + d.z); pal.g.position.set(p.x + d.x + .74, 0, p.z + d.z + .1);
-  yaw = i === 13 ? Math.PI : PATH[Math.min(i * 40, PATH.length - 1)].yaw; you.yaw = pal.yaw = yaw; goal = route = null;
+  const p = STOPS[i], d = i === 13 ? { x: 0, z: 7.5 } : { x: 0, z: 1.2 }; you.g.position.set(p.x + d.x, 0, p.z + d.z); pal.g.position.set(p.x + d.x + .96, 0, p.z + d.z + .1);
+  crumbs.length = 0; cat.g.position.set(you.g.position.x + 1.72, 0, you.g.position.z + .35); cat.yaw = .2; hug = 0; yaw = i === 13 ? Math.PI : PATH[Math.min(i * 40, PATH.length - 1)].yaw; you.yaw = pal.yaw = yaw; goal = route = null;
 }
 function enter(m) { if (mode === 'title') you.yaw = pal.yaw = yaw; mode = m; $('hud').hidden = m !== 'walk'; $('title').hidden = m !== 'title'; $('play').hidden = m !== 'game'; keys.clear(); stick.x = stick.y = 0; goal = route = null; if (m !== 'walk') document.body.classList.remove('bare'), $('show').hidden = true; }
 
@@ -34,13 +36,13 @@ function nearest() {
   const p = you.g.position; if (mode !== 'walk') return null;
   if (lit < 12 && p.distanceTo(STOPS[lit + 1]) < 4.4) return { text: `Light ${MONTHS[lit]}`, run: () => startGame(lit) };
   if (lit === 12 && !finished && p.distanceTo(STOPS[13]) < 9.6) return { text: 'Open the letter', run: openLetter };
-  if (finished) for (const k in SPOTS) if (p.distanceTo(SPOTS[k].pos) < 2.6) return { text: SPOTS[k].name, run: () => k === 'wish' ? openWish() : startPastime(k) };
+  if (finished) for (const k in SPOTS) if (p.distanceTo(SPOTS[k].pos) < 2.6) return { text: SPOTS[k].name, run: () => k === 'wish' ? openWish() : k === 'balloon' ? takeOff() : startPastime(k) };
   return null;
 }
 let action = null;
 function guideTarget() { return lit < 12 ? lit + 1 : 13; }
 function guide() {
-  if (finished && you.g.position.distanceTo(STOPS[13]) < 10.5) { const L = Object.keys(SPOTS), i = (guide.i = ((guide.i ?? -1) + 1) % 3), s = SPOTS[L[i]], from = Math.atan2(you.g.position.x - STOPS[13].x, you.g.position.z - STOPS[13].z); let d = s.a - from; d = Math.atan2(Math.sin(d), Math.cos(d)); route = Array.from({ length: 9 }, (_, k) => ({ x: STOPS[13].x + Math.sin(from + d * k / 8) * 6.6, z: STOPS[13].z + Math.cos(from + d * k / 8) * 6.6 })); return; }
+  if (finished && you.g.position.distanceTo(STOPS[13]) < 10.5) { const L = Object.keys(SPOTS), i = (guide.i = ((guide.i ?? -1) + 1) % L.length), s = SPOTS[L[i]], from = Math.atan2(you.g.position.x - STOPS[13].x, you.g.position.z - STOPS[13].z); let d = s.a - from; d = Math.atan2(Math.sin(d), Math.cos(d)); route = Array.from({ length: 9 }, (_, k) => ({ x: STOPS[13].x + Math.sin(from + d * k / 8) * 6.6, z: STOPS[13].z + Math.cos(from + d * k / 8) * 6.6 })); return; }
   const to = guideTarget(), p = you.g.position; let bi = 0, bd = 1e9; PATH.forEach((q, i) => { const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) bd = d, bi = i; });
   const end = to === 13 ? 13 * 40 - 11 : to * 40 - 3; route = bi < end ? PATH.slice(bi + 2, end + 1).filter((_, i, a) => i % 3 === 0 || i === a.length - 1) : to < 13 ? [{ x: STOPS[to].x, z: STOPS[to].z }] : [{ x: STOPS[13].x, z: STOPS[13].z + 7 }];
 }
@@ -63,12 +65,49 @@ function walk(dt) {
   // the companion
   const q = pal.g.position;
   if (two) { f = on('ArrowUp') - on('ArrowDown'); r = on('ArrowRight') - on('ArrowLeft'); move(pal, fx * f - fz * r, fz * f + fx * r, dt); if (q.distanceTo(p) > 12) q.copy(p); }
-  else { let tx = p.x - fz * 1.15 - fx * .2, tz = p.z + fx * 1.15 - fz * .2; if (!canStand(tx, tz, lit)) { tx = p.x - Math.sin(you.yaw) * 1.2; tz = p.z - Math.cos(you.yaw) * 1.2; } const d = Math.hypot(tx - q.x, tz - q.z); if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8)); else if (d > (pal.speed ? .25 : 1)) { if (!move(pal, tx - q.x, tz - q.z, dt, d > 1.5 ? 7.5 : 4.8) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, 7.5); } else { pal.speed = 0; if (!you.speed) { const a = Math.atan2(p.x - q.x, p.z - q.z); pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * dt * 2; } } }
+  else if (hug <= 0) {
+    // Close by your side, near enough to hold hands. On the narrow bridges, one behind the other.
+    let tx = p.x - fz * .95, tz = p.z + fx * .95, beside = true; if (!canStand(tx, tz, lit)) { beside = false; tx = p.x - Math.sin(you.yaw) * 1.1; tz = p.z - Math.cos(you.yaw) * 1.1; }
+    const d = Math.hypot(tx - q.x, tz - q.z), face = (a, k) => pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * Math.min(1, dt * k);
+    if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8));
+    else if (beside && d < .55 && (you.speed || d < .3) && !(pal.moodT > 0 && pal.mood === 'kiss')) { const k = Math.min(1, dt * 9); q.x += (tx - q.x) * k; q.z += (tz - q.z) * k; pal.speed = you.speed; face(you.yaw, 9); }
+    else if (d > (pal.speed ? .25 : .6)) { if (!move(pal, tx - q.x, tz - q.z, dt, d > 1.5 ? 7.5 : 5.6) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, 7.5); }
+    else { pal.speed = 0; face(pal.moodT > 0 && pal.mood === 'kiss' ? Math.atan2(p.x - q.x, p.z - q.z) : you.yaw, pal.mood === 'kiss' ? 8 : 4); }
+  }
   action = nearest(); $('act').hidden = !action; if (action && $('act').textContent !== action.text) $('act').textContent = action.text;
   const gt = finished && p.distanceTo(STOPS[13]) < 10.5 ? 'Show me something to do' : 'Walk me there'; $('guide').hidden = !!action && !finished; if ($('guide').textContent !== gt) $('guide').textContent = gt;
 }
 
 /* ---------- games ---------- */
+/* ---------- the cat, hugs, and the balloon ---------- */
+function catWalk(dt) {
+  const p = you.g.position, q = cat.g.position, last = crumbs[crumbs.length - 1]; if (ride) return; if (!last || Math.hypot(last.x - p.x, last.z - p.z) > .3) crumbs.push({ x: p.x, z: p.z }); while (crumbs.length > 6) crumbs.shift();
+  const far = Math.hypot(p.x - q.x, p.z - q.z), sx = p.x + Math.cos(yaw) * 1.15 + Math.sin(yaw) * .3, sz = p.z - Math.sin(yaw) * 1.15 + Math.cos(yaw) * .3, by = Math.hypot(sx - q.x, sz - q.z), side = far < 3 && canStand(sx, sz, lit), to = side ? (by > (cat.speed ? .15 : .9) ? { x: sx, z: sz } : null) : crumbs.length > 4 && far > 1.5 ? crumbs[0] : null; if (far > 9) { q.set(crumbs[0].x, 0, crumbs[0].z); return; } if (!to) { cat.speed = 0; return; }
+  const dx = to.x - q.x, dz = to.z - q.z, d = Math.hypot(dx, dz); if (d < .12) { cat.speed = 0; return; } cat.speed = Math.min(6.4, 1.5 + far * 1.5 + d); const k = Math.min(1, cat.speed * dt / d); q.x += dx * k; q.z += dz * k; const a = Math.atan2(dx, dz); cat.yaw += Math.atan2(Math.sin(a - cat.yaw), Math.cos(a - cat.yaw)) * Math.min(1, dt * 10);
+}
+const gapForHug = () => you.look?.style === 'lifelike' && you.skeleton ? .5 : .8;
+function hugging(dt) {
+  if (hug <= 0) return; hug -= dt; const p = you.g.position, q = pal.g.position, a = hugging.a, g = gapForHug(), k = Math.min(1, dt * 8), on = ease(2.9, 2.4, hug) * ease(0, .5, hug); q.x += (p.x + Math.sin(a) * g - q.x) * k; q.z += (p.z + Math.cos(a) * g - q.z) * k;
+  for (const [c, to, other] of [[you, a, pal], [pal, a + Math.PI, you]]) { c.speed = 0; c.yaw += Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)) * k; c.bones.head.rotation.z = (c === you ? .16 : .16) * on; c.g.updateWorldMatrix(true, true); other.g.updateWorldMatrix(true, true); const m = other.bones.chest.getWorldPosition(V3()); for (const [s, e] of [['L', 1], ['R', -1]]) reach(c, s, V3(m.x + Math.sin(to) * .12 + Math.cos(to) * e * .15, m.y + (c === you ? .08 : -.02), m.z + Math.cos(to) * .12 - Math.sin(to) * e * .15), on); }
+  if (hug < 2.3 && (hugging.h = (hugging.h || 0) - dt) < 0) { hugging.h = .28; heart(V3((p.x + q.x) / 2 + Math.random() * .6 - .3, 1.95, (p.z + q.z) / 2), V3(Math.random() * .5 - .25, .75, 0)); }
+}
+// Up over the whole pier and back, with every lamp you lit burning below.
+function takeOff() { enter('story'); ride = { t: 0, pop: 0 }; for (const c of [you, pal]) { c.speed = 0; c.mood = ''; c.moodT = 0; } cat.speed = 0; hug = 0; $('land').hidden = false; Sound.light(); }
+function touchDown() { ride = null; shot = null; $('land').hidden = true; for (const c of [you, pal, cat]) c.lift = 0; const s = SPOTS.balloon; BALLOON.g.position.copy(BALLOON.home); BALLOON.g.rotation.set(0, 0, 0); you.g.position.copy(s.pos); pal.g.position.copy(s.pos).add(V3(.6, 0, .5)); cat.g.position.copy(s.pos).add(V3(-.9, 0, .3)); crumbs.length = 0; yaw = you.yaw = pal.yaw = s.a + 1.7; cameraWork.cut = true; enter('walk'); say('Back on the deck. That was the whole year, from above.'); }
+const LONG = 34; $('land').onclick = () => { if (ride) ride.t = Math.max(ride.t, LONG - 3.2); };
+function balloon(dt) {
+  const g = BALLOON.g, h = BALLOON.home; BALLOON.flame.material.opacity = .55 + .35 * Math.sin(time * 13) * Math.sin(time * 7.3);
+  if (!ride) { g.position.set(h.x, h.y + Math.sin(time * .9) * .08, h.z); g.rotation.z = Math.sin(time * .7) * .015; return; }
+  const was = g.position.clone(), t = ride.t += dt, out = ease(4, 17, t) * (1 - ease(18, 31, t)), up = ease(1, 9, t) * (1 - ease(26, LONG, t)); g.position.set(h.x + 11 * out, h.y + up * 14 + Math.sin(time * .9) * .15, h.z + out * 168); if (!CALM) { camera.position.add(was.subVectors(g.position, was)); look.add(was); } g.rotation.set(Math.sin(time * .6) * .02, 0, Math.sin(time * .8) * .025);
+  const seat = (c, x, z, yaw, low = 0) => { c.g.position.set(g.position.x + x, 0, g.position.z + z); c.lift = g.position.y + .1 - low; c.yaw = yaw; c.speed = 0; }, a = .2 + t * .03, ca = Math.cos(a), sa = Math.sin(a), lk = you.look.style === 'lifelike' ? .3 : .45; seat(you, -lk * ca, lk * sa, a - .12); seat(pal, lk * ca, -lk * sa, a + .12); seat(cat, sa * .62, ca * .62, a, -.42);
+  for (const [at, c, m] of [[3, you, 'wave'], [3.5, pal, 'wave'], [11, pal, 'kiss'], [16, you, 'throw'], [16.3, pal, 'throw'], [24, you, 'wave'], [24.4, pal, 'wave']]) if (t - dt < at && t >= at) { c.mood = m; c.moodT = 1.7; if (m === 'throw') ride.pop = .55; if (m === 'kiss') blow(pal, 1.2); }
+  if (ride.pop > 0 && (ride.pop -= dt) <= 0) { confetti(g.position.clone().add(V3(0, 1.8, 0)), 130, 2.5); Sound.good(); }
+  const close = ease(6, 9, t) * (1 - ease(19, 22, t)), D = 15 - 8.6 * close + (camera.aspect < 1 ? 5 - 2 * close : 0); shot = { pos: g.position.clone().add(V3(Math.sin(a) * D, 3.4 + 5.5 * (1 - close) * ease(1, 6, t), Math.cos(a) * D)), at: g.position.clone().add(V3(0, 2.6 - 1.3 * close, 0)), k: 3 };
+  if (t >= LONG) touchDown();
+}
+const blow = (c, wait = .75) => { c.kiss = wait; };
+function kisses(dt) { for (const c of [you, pal]) if (c.kiss > 0 && (c.kiss -= dt) <= 0) for (let i = 0; i < 5; i++) heart(c.bones.head.getWorldPosition(V3()).add(V3(Math.sin(c.yaw) * .6, .3 + i * .05, Math.cos(c.yaw) * .6)), V3(Math.sin(c.yaw) * (.9 + i * .15) + Math.random() * .3, .5 + Math.random() * .5, Math.cos(c.yaw) * (.9 + i * .15)), .2 + .03 * i); }
+
 const plane = new T.Plane(), ray = new T.Raycaster(), hit = V3(), reticle = mesh(scene, 'ring', glowMat(0xffffff), 0, -50, 0, .22, .22, .22, false);
 function openStage(center, a, def, n, done) {
   const g = new T.Group(), root = new T.Group(); root.position.copy(center); root.rotation.y = a + Math.PI; root.add(g); g.position.set(0, 0, .5); scene.add(root);
@@ -85,7 +124,7 @@ function openStage(center, a, def, n, done) {
   s.play = def.make(s); enter('game'); $('leave').textContent = n ? 'Step away' : 'Done'; return s;
 }
 function closeStage() { if (!stage) return; scene.remove(stage.root); stage.root.traverse(o => { if (o.isSprite) o.material.dispose(); }); stage = null; shot = null; reticle.position.y = -50; }
-function startGame(i) { const c = STOPS[i + 1]; openStage(c, LAMPS[i].a, GAMES[i], GAMES[i].n, () => { closeStage(); setLit(i + 1); Sound.light(); burst(LAMPS[i].w.clone().setY(3.4), LAMP_COLORS[i], 70, 5, 2, 1.6); you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 1.6; enter('story'); const w = LAMPS[i]; shot = { pos: w.w.clone().add(V3(Math.sin(w.a + Math.PI) * 9, 4, Math.cos(w.a + Math.PI) * 9)), at: w.w.clone().setY(2.8) }; setTimeout(() => openCard(i), CALM ? 300 : 1700); }); }
+function startGame(i) { const c = STOPS[i + 1]; openStage(c, LAMPS[i].a, GAMES[i], GAMES[i].n, () => { closeStage(); setLit(i + 1); Sound.light(); burst(LAMPS[i].w.clone().setY(3.4), LAMP_COLORS[i], 70, 5, 2, 1.6); you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 1.6; cat.joy = 1.6; confetti(LAMPS[i].w.clone().setY(3.4), 70, 2); enter('story'); const w = LAMPS[i]; shot = { pos: w.w.clone().add(V3(Math.sin(w.a + Math.PI) * 9, 4, Math.cos(w.a + Math.PI) * 9)), at: w.w.clone().setY(2.8) }; setTimeout(() => openCard(i), CALM ? 300 : 1700); }); }
 function startPastime(k) { const c = SPOTS[k]; openStage(c.pos, c.a, PASTIMES[k], 0, null); }
 function updateGame(dt) {
   const s = stage; if (!s) return;
@@ -114,13 +153,13 @@ $('letterOk').onclick = () => { $('letter').close(); midnight(); };
 function midnight() {
   enter('story'); const b = STOPS[13]; you.g.position.set(b.x - .9, 0, b.z + 6); pal.g.position.set(b.x + .9, 0, b.z + 6); you.yaw = Math.PI - .25; pal.yaw = Math.PI + .25; you.speed = pal.speed = 0;
   const D = camera.aspect < 1 ? 36 : 33; counting = true; shot = { pos: V3(b.x + 3, 4.2, b.z + D), at: V3(b.x, camera.aspect < 1 ? 7 : 6.5, b.z) };
-  let n = 10; const tick = () => { if (n) { $('count').hidden = false; $('count').textContent = n; Sound.bell(10 - n, .25); n--; setTimeout(tick, 1000); } else { $('count').hidden = true; finished = true; save(); Sound.light(); fire = 26; you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 5; const f = $('finale'); f.querySelector('h2').textContent = `Happy ${+M.year + 1}, ${M.you}`; f.querySelector('p').textContent = `Thirteen lamps, one year, and the next one starts now.`; f.hidden = false; $('stay').focus(); } }; setTimeout(tick, 1400);
+  let n = 10; const tick = () => { if (n) { $('count').hidden = false; $('count').textContent = n; Sound.bell(10 - n, .25); n--; setTimeout(tick, 1000); } else { $('count').hidden = true; finished = true; save(); Sound.light(); fire = 26; cat.g.position.set(b.x + 2.1, 0, b.z + 6.3); cat.yaw = 0; you.yaw = .25; pal.yaw = -.25; shot = camera.aspect < 1 ? { pos: V3(b.x, 3.2, b.z + 17), at: V3(b.x, 1.3, b.z + 6) } : { pos: V3(b.x + 1.5, 2.6, b.z + 17.5), at: V3(b.x, 1.9, b.z + 6) }; cat.joy = 3; confetti(you.g.position.clone().add(V3(.9, 3, 1)), 240, 9); you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 2.2; setTimeout(() => { if (mode === 'story' && finished) { you.mood = pal.mood = 'dance'; you.moodT = pal.moodT = 12; } }, 2300); const f = $('finale'); f.querySelector('h2').textContent = `Happy ${+M.year + 1}, ${M.you}`; f.querySelector('p').textContent = `Thirteen lamps, one year, and the next one starts now.`; f.hidden = false; $('stay').focus(); } }; setTimeout(tick, 1400);
 }
-$('stay').onclick = () => { $('finale').hidden = true; shot = null; yaw = Math.PI; enter('walk'); say('There are three things to do around the lighthouse, and any lamp below opens its memory again.', 7); };
+$('stay').onclick = () => { $('finale').hidden = true; shot = null; yaw = Math.PI; enter('walk'); say('There are four things to do around the lighthouse, and any lamp below opens its memory again.', 7); };
 function openWish() { $('wishText').value = ''; $('wish').showModal(); }
 function sendWish() {
-  const t = $('wishText').value.trim(); $('wish').close(); if (!t) return; const g = new T.Group(), p = SPOTS.wish; g.position.copy(p.pos).add(V3(Math.sin(p.a) * 6, .5, Math.cos(p.a) * 6)); mesh(g, 'cyl', glowMat(0xffc08a), 0, 0, 0, .6, 1.2, .6, false); glow(g, 0xff9f60, 4.5); label(g, t, .8, 0, 1.3, 0, '#ffffff'); scene.add(g); wishes.push({ g, t: 0 }); if (wishes.length > 12) scene.remove(wishes.shift().g);
-  Sound.light(); yaw = p.a; you.yaw = p.a; pitch = -.25; dragged = 9; say('Up it goes.');
+  const t = $('wishText').value.trim(); $('wish').close(); if (!t) return; const g = new T.Group(), p = SPOTS.wish; g.position.copy(p.pos).add(V3(Math.sin(p.a) * 6, .5, Math.cos(p.a) * 6)); mesh(g, 'cyl', glowMat(0xffc08a), 0, 0, 0, .6, 1.2, .6, false); glow(g, 0xff9f60, 4.5); label(g, t, .8, 0, 1.3, 0, '#ffffff'); scene.add(g); g.visible = false; wishes.push({ g, t: -.6 }); if (wishes.length > 12) scene.remove(wishes.shift().g);
+  for (const c of [you, pal]) { c.mood = 'throw'; c.moodT = 1.7; } Sound.light(); yaw = p.a; you.yaw = p.a; pitch = -.25; dragged = 9; say('Up it goes.');
 }
 $('wishOk').onclick = sendWish; $('wishText').onkeydown = e => { if (e.key === 'Enter') sendWish(); }; document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 
@@ -128,8 +167,9 @@ $('wishOk').onclick = sendWish; $('wishText').onkeydown = e => { if (e.key === '
 const F = { you: ['you'], partner: ['partner'], year: ['year'], greeting: ['letter', 'greeting'], body: ['letter', 'body'], signoff: ['letter', 'signoff'] };
 MONTHS.forEach((m, i) => $('e-month').add(new Option(m, i))); const mon = () => M.months[+$('e-month').value];
 const LK = ['body', 'hairStyle', 'hair', 'skin', 'outfit', 'clothes', 'scarf'], who = () => $('e-who').value;
+$('e-style').oninput = e => { M.style = e.target.value; dress(); keep(); };
 for (const k of LK) $('l-' + k).oninput = e => { M.looks ||= {}; (M.looks[who()] ||= lookOf(M, who()))[k] = e.target.value; dress(); keep(); };
-const fillLook = () => { const L = lookOf(M, who()); for (const k of LK) $('l-' + k).value = L[k]; }; $('e-who').onchange = fillLook;
+const fillLook = () => { $('e-style').value = M.style === 'lifelike' ? 'lifelike' : 'storybook'; const L = lookOf(M, who()); for (const k of LK) $('l-' + k).value = L[k]; }; $('e-who').onchange = fillLook;
 function fill() { fillLook(); for (const k in F) $('e-' + k).value = F[k].reduce((o, p) => o[p], M); $('e-title').value = mon().title; $('e-text').value = mon().text; $('e-photo').value = ''; $('e-nophoto').hidden = !mon().photo; }
 const keep = () => { names(); $('e-note').textContent = store.set('memories', M) ? 'Saved in this browser.' : 'This browser has no room left to keep that. It will last until you close the page.'; };
 for (const k in F) $('e-' + k).oninput = e => { const p = F[k]; (p[1] ? M[p[0]] : M)[p[1] || p[0]] = k === 'year' ? +e.target.value || M.year : e.target.value; keep(); };
@@ -147,7 +187,11 @@ $('act').onclick = () => action?.run(); $('guide').onclick = guide; $('leave').o
 $('bSound').onclick = e => { const v = Sound.toggle(); e.target.textContent = v ? 'Sound on' : 'Sound off'; e.target.ariaPressed = v; };
 $('bTwo').onclick = e => { two = !two; e.target.ariaPressed = two; say(two ? `${M.you} walks with WASD, ${M.partner} with the arrow keys.` : `${M.partner} will follow along again.`, 5); };
 $('bHide').onclick = () => { $('hud').hidden = true; $('show').hidden = false; }; $('show').onclick = () => { $('hud').hidden = false; $('show').hidden = true; };
-const emote = e => { you.mood = e; you.moodT = 1.6; Sound.good(); setTimeout(() => { pal.mood = e; pal.moodT = 1.6; }, 350); }; document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
+const emote = e => {
+  if (hug > 0) return; Sound.good(); cat.joy = e === 'hop' || e === 'dance' ? 1.6 : 0;
+  if (e === 'hug') { const p = you.g.position, q = pal.g.position; if (p.distanceTo(q) > 4) return say('Too far apart for a hug. Walk a little closer.'); you.moodT = pal.moodT = 0; hug = 3; hugging.a = Math.atan2(q.x - p.x, q.z - p.z); return; }
+  const go = c => { c.mood = e; c.moodT = e === 'dance' ? 6 : 1.7; if (e === 'kiss') blow(c); }; if (e === 'kiss' && p2()) you.yaw = Math.atan2(pal.g.position.x - you.g.position.x, pal.g.position.z - you.g.position.z); go(you); e === 'dance' ? go(pal) : setTimeout(() => go(pal), 350);
+}, p2 = () => pal.g.position.distanceTo(you.g.position) < 4; document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
 const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return; if (/^Arrow|Space/.test(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON' && mode !== 'game')) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
@@ -166,7 +210,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', resize);
 function cameraWork(dt) {
   let pos, at, k = CALM ? 1 : Math.min(1, dt * 2.6); const fov = mode === 'game' ? 45 : camera.aspect < .8 ? 56 : 45; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-  tower.visible = mode !== 'game'; const p = you.g.position; if (shot) ({ pos, at } = shot);
+  tower.visible = mode !== 'game'; const p = you.g.position; if (shot) { ({ pos, at } = shot); if (shot.k) k = CALM ? 1 : Math.min(1, dt * shot.k); }
   else if (mode === 'title') { const a = CALM ? .5 : .5 + Math.sin(time * .1) * .2, wide = camera.aspect > 1; pos = V3(p.x + (wide ? 0 : .8) - Math.sin(a) * (wide ? 2.6 : 3.4), 1.75, p.z + Math.cos(a) * (wide ? 4.5 : 5.6)); at = V3(p.x + (wide ? -.5 : .45), wide ? 1.35 : 1.05, p.z - .5); }
   else { let d = 8.6 + (two ? p.distanceTo(pal.g.position) * .5 : 0); const c = two ? p.clone().lerp(pal.g.position, .5) : p, h = 4.1 + pitch * 7, b = STOPS[13]; for (let q = 1; q < d; q += .3) if (Math.hypot(c.x - Math.sin(yaw) * q - b.x, c.z - Math.cos(yaw) * q - b.z) < 3.3) { d = Math.max(1.5, q); break; } pos = V3(c.x - Math.sin(yaw) * d, Math.max(.8, h), c.z - Math.cos(yaw) * d); at = V3(c.x + Math.sin(yaw) * 2.5, 1.7 - pitch * 5, c.z + Math.cos(yaw) * 2.5); k = CALM ? 1 : Math.min(1, dt * 5); }
   if (cameraWork.cut) { k = 1; cameraWork.cut = false; } camera.position.lerp(pos, k); look.lerp(at, k); camera.lookAt(look);
@@ -178,10 +222,10 @@ function atmosphere(dt) {
   nearLight.position.copy(best.w).setY(3.4); nearLight.color.set(best.c); nearLight.intensity = best.on * 26; const b = lampU[12].w += ((finished ? 1 : 0) - lampU[12].w) * Math.min(1, dt * 1.5); bigHead.emissiveIntensity = b * 1.4; bigHalo.material.opacity = b * .8; beamMat.opacity = b * .13; beams.rotation.y = time * .5;
   floats.forEach(q => { q.g.position.y = -.78 + Math.sin(time * 1.3 + q.p) * .07; q.g.rotation.z = Math.sin(time + q.p) * .08; });
 }
-function fireworks(dt) { if (fire <= 0) return; fire -= dt; if ((fireworks.w = (fireworks.w || 0) - dt) < 0) { fireworks.w = .35 + Math.random() * .5; const b = STOPS[13], c = [0xff7f9f, 0xffdb5c, 0x6ff0d8, 0xd59bff, 0xffa24d][Math.random() * 5 | 0], p = V3(b.x + Math.random() * 34 - 17, 13 + Math.random() * 11, b.z - 6 - Math.random() * 10); burst(p, c, 110, 9, 3, 1.9); burst(p, 0xffffff, 24, 4, 3, 1.2); Sound.boom(); } }
+function fireworks(dt) { if (fire <= 0) return; fire -= dt; if ((fireworks.w = (fireworks.w || 0) - dt) < 0) { fireworks.w = .35 + Math.random() * .5; const b = STOPS[13], c = [0xff7f9f, 0xffdb5c, 0x6ff0d8, 0xd59bff, 0xffa24d][Math.random() * 5 | 0], p = V3(b.x + Math.random() * 34 - 17, 8 + Math.random() * 12, b.z - 8 - Math.random() * 10); burst(p, c, 110, 9, 3, 1.9); burst(p, 0xffffff, 24, 4, 3, 1.2); Sound.boom(); } }
 function step(dt) {
-  time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); raisePlanks(lit, dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
-  wishes = wishes.filter(w => { w.t += dt; w.g.position.y += dt * (.9 + w.t * .02); w.g.position.x += Math.sin(w.t * .6) * dt * .3; if (w.t > 60) scene.remove(w.g); return w.t <= 60; }); cameraWork(dt);
+  time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); if (mode === 'walk') catWalk(dt); else if (!ride) cat.speed = 0; balloon(dt); raisePlanks(lit, dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); hugging(dt); holdHands(you, pal, mode !== 'game' && !ride && hug <= 0, dt); cat.animate(time, dt); kisses(dt); updateBits(dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
+  wishes = wishes.filter(w => { w.t += dt; if (w.t < 0) return true; if (!w.g.visible) { w.g.visible = true; confetti(you.g.position.clone().setY(1.9), 40, 1); } w.g.position.y += dt * 5 * Math.max(0, 1 - w.t); w.g.position.y += dt * (.9 + w.t * .02); w.g.position.x += Math.sin(w.t * .6) * dt * .3; if (w.t > 60) scene.remove(w.g); return w.t <= 60; }); cameraWork(dt);
 }
 // If a device cannot keep up, draw fewer pixels, then drop to plain shadows.
 let slow = 0, seen = 0; function pace(ms) { if (document.hidden || ms > 400 || ++seen < 30) return; slow += (ms - slow) * .05; if (seen % 60 || slow < 30) return; const r = renderer.getPixelRatio(); if (r > .8) { renderer.setPixelRatio(Math.max(.75, r * .8)); resize(); slow = 16; } else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; slow = 16; } }
