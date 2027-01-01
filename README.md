@@ -33,7 +33,7 @@ Edit `memories.js`: names, year, the style (`lifelike` or `storybook`), how you 
 5. The letter at the tower door, a countdown from ten, fireworks
 6. Any time: play the bells, throw a wish to the sky, fire the confetti. After April, ride the balloon again
 
-The two hold hands as they walk, and the cat follows. Gestures: wave, hop, twirl, dance, kiss, hug.
+The two hold hands as they walk, and the cat follows. Hold Shift, or press "Run there", to run. Gestures: wave, hop, twirl, dance, kiss, hug.
 
 Also: two players on one keyboard, photo view, sound switch, and progress kept in the browser.
 

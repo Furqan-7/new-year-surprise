@@ -129,21 +129,36 @@ function setRest(c, rest, bones) {
 const bump = (u, mid, w) => { let d = Math.abs(u - mid) % 1; d = Math.min(d, 1 - d); return Math.exp(-d * d / (2 * w * w)); };
 const Q = [0, 1, 2, 3].map(() => new T.Quaternion()), EU = new T.Euler();
 const q = (i, x, y = 0, z = 0, order = 'XYZ') => Q[i].setFromEuler(EU.set(x, y, z, order));
+// One leg at one moment of a stride. On the ground the foot stays exactly where it landed while the body
+// travels over it: heel first, then flat, then rolling off the toes. In the air it swings through.
+const curve = (a, b, m, n, t) => { const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * m + (3 * t2 - 2 * t3) * b + (t3 - t2) * n; };
+function footAt(c, v, len, run, k) {
+  const D = .6 - .28 * run, front = D * len * (.45 - .1 * run), off = (52 + 6 * run) * DEG, strike = (17 - 9 * run) * k * DEG;
+  const planted = (v, p) => { const x = front - v * len; return p > 0 ? [x + c.sole - c.sole * Math.cos(p) + c.foot * Math.sin(p), c.sole * Math.sin(p) + c.foot * Math.cos(p)] : [x - .05 + .05 * Math.cos(p) + c.foot * Math.sin(p), c.foot * Math.cos(p) - .05 * Math.sin(p)]; };
+  if (v < D) { const q = v / D, p = -strike * (1 - ease(0, .2, q)) + off * ease(.58, 1.04, q) ** 1.25; const [x, y] = planted(v, p); return { x, y, p, gap: 0 }; }
+  const w = (v - D) / (1 - D), p0 = off * ease(.58, 1.04, 1) ** 1.25, [x0, y0] = planted(D, p0), [x1, y1] = planted(0, -strike), m = -len * (1 - D), lift = (c.leg * (.05 + .2 * run)) * Math.sin(Math.PI * Math.min(1, w * 1.08)) ** 1.5 * (1 - .35 * w * run), p = p0 * (1 - ease(.05, .55, w)) + (-strike) * ease(.5, .95, w);
+  const y = y0 + (y1 - y0) * ease(0, .8, w) + lift; return { x: curve(x0, x1, m, m, w), y, p, gap: Math.max(0, y - Math.max(c.foot * Math.cos(p) + Math.sin(p) * c.sole, c.foot * Math.cos(p) - Math.sin(p) * .05)) };
+}
 function animateFolk(c, t, dt) {
-  c.walk += dt * (c.speed > .2 ? 4.6 + c.speed * .85 : 0); c.pace += (Math.min(1, c.speed / 4.5) - c.pace) * Math.min(1, dt * 8);
-  const k = c.pace, go = ease(0, .35, k), run = ease(.45, .95, k), stand = 1 - go, mix = (a, b) => a * (1 - run) + b * run, B = c.bones, id = c.g.id, P = c.pose;
-  const u = ((c.walk / 6.28319) % 1 + 1) % 1, w = Math.sin(t * .42 + id) * stand, breath = Math.sin(t * 1.7 + id);
-  const aim = {}; // every joint's target, in degrees
-  c.limbs.forEach(({ s, e }, i) => {
-    const v = (u + i * .5) % 1, a = v * 6.28319, rest = stand * (i ? 1 - Math.max(0, w) : 1 + Math.min(0, w));
-    aim['hip' + s] = go * mix(9 + 21 * Math.cos(a + .25), 15 + 31 * Math.cos(a + .35)) + rest * 5 * (e * w < 0 ? 1 : 0);
-    aim['knee' + s] = go * mix(4 + 14 * bump(v, .14, .07) + 58 * bump(v, .73, .1), 14 + 26 * bump(v, .14, .08) + 84 * bump(v, .68, .12)) + 2 * stand + stand * 13 * Math.max(0, -e * w);
-    aim['ankle' + s] = go * mix(6 * bump(v, .06, .04) - 9 * bump(v, .42, .1) + 17 * bump(v, .62, .06), -11 * bump(v, .2, .1) + 24 * bump(v, .42, .08)) - stand * 6 * Math.max(0, -e * w);
-    aim['swing' + s] = go * mix(2 - 20 * Math.cos(a + .2), -6 - 34 * Math.cos(a + .2)) + stand * (2 + breath);
-    aim['out' + s] = 2 + go * mix(1, 7) + stand * (.8 * breath + 1); aim['twist' + s] = 0;
-    aim['elbow' + s] = go * mix(16 - 7 * Math.cos(a), 82 - 14 * Math.cos(a)) + stand * 9; aim['curl' + s] = 16 + run * 34;
+  // Stride from the ground really covered, so the feet match it whoever is being moved and however.
+  const at = c.g.position, from = c.last || (c.last = { x: at.x, z: at.z, yaw: c.yaw }), went = Math.hypot(at.x - from.x, at.z - from.z) / Math.max(dt, 1e-4), moving = c.speed > .05 && !c.lift, turned = Math.atan2(Math.sin(c.yaw - from.yaw), Math.cos(c.yaw - from.yaw)) / Math.max(dt, 1e-4); from.x = at.x; from.z = at.z; from.yaw = c.yaw;
+  const real = !moving ? 0 : went > .02 && went < 12 ? went : c.speed; c.v = (c.v || 0) + (real - (c.v || 0)) * Math.min(1, dt * (moving ? 14 : 8)); c.bank = (c.bank || 0) + (Math.max(-5, Math.min(5, turned * c.v * .7)) * (moving ? 1 : 0) - (c.bank || 0)) * Math.min(1, dt * 5);
+  const leg = c.leg = c.limbs[0].leg && c.limbs[0].thigh + c.limbs[0].shin, size = leg / .8, vel = c.v / Math.sqrt(size), go = ease(.05, .9, c.v), run = ease(2.7, 3.7, vel), stand = 1 - go, mix = (a, b) => a * (1 - run) + b * run, B = c.bones, id = c.g.id, P = c.pose;
+  const len = c.len = c.keep || size * Math.max(.75, vel < 2.7 ? .8 + .33 * vel : 1.691 + .85 * (vel - 2.7)); c.keep = 0; c.walk += Math.min(real / len, 2.9) * dt * 6.28319; c.pace = go;
+  const u = ((c.walk / 6.28319) % 1 + 1) % 1, D = .6 - .28 * run, w = Math.sin(t * .42 + id) * stand, breath = Math.sin(t * 1.7 + id), beat = Math.cos(12.566 * (u - D * .46)), step = Math.cos(6.28319 * (u - .02));
+  const aim = {}, tip = leg + c.foot, high = tip * mix(.978, .95) + leg * mix(.016, -.04) * beat, gaps = []; // every joint's target, in degrees
+  c.limbs.forEach(({ s, e, thigh, shin }, i) => {
+    const v = (u + i * .5) % 1, rest = stand * (i ? 1 - Math.max(0, w) : 1 + Math.min(0, w)), f = footAt(c, v, len, run, Math.min(1, vel / 1.6)), far = Math.min((thigh + shin) * .997, Math.hypot(f.x, high - f.y)), cos = (a, b, o) => Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - o * o) / (2 * a * b)))), hip = (Math.atan2(f.x, high - f.y) + cos(thigh, far, shin)) / DEG, knee = 180 - cos(thigh, shin, far) / DEG, ankle = f.p / DEG + hip - knee; gaps.push(f.gap);
+    aim['hip' + s] = go * hip + rest * 5 * (e * w < 0 ? 1 : 0);
+    aim['knee' + s] = go * knee + 2 * stand + stand * 13 * Math.max(0, -e * w);
+    aim['ankle' + s] = go * ankle - stand * 6 * Math.max(0, -e * w);
+    const fore = (i ? -1 : 1) * step;   // this leg forward, so this arm back
+    aim['swing' + s] = go * mix(1 - (9 + 5 * Math.min(2.4, vel)) * fore, -4 - 32 * fore) + stand * (2 + breath);
+    aim['out' + s] = 2 + go * mix(1.5, 7) + stand * (.8 * breath + 1); aim['twist' + s] = 0;
+    aim['elbow' + s] = go * mix(17 - 8 * fore, 80 - 12 * fore) + stand * 9; aim['curl' + s] = 18 + run * 30;
   });
-  Object.assign(aim, { lean: go * mix(2, 8), yaw: -5.5 * Math.cos(u * 6.28319) * go, list: -2.5 * Math.sin(u * 6.28319) * go + 2.4 * w, shift: 0, up: 0, spin: 0 });
+  const side2 = Math.sin(6.28319 * (u + .02));   // over the left foot, then over the right
+  Object.assign(aim, { lean: go * mix(1.5 + vel * .6, 8), yaw: -mix(5, 7) * step * go, list: -mix(2.6, 2) * side2 * go + 2.4 * w, shift: 0, up: 0, spin: 0 });
   let smile = .25, hop = 0, spin = 0;
   if (c.moodT > 0) {
     c.moodT -= dt; const m = c.moodT; smile = 1;
@@ -154,14 +169,14 @@ function animateFolk(c, t, dt) {
     if (c.mood === 'dance') { const b = t * 7, s = Math.sin(b), h = Math.abs(Math.cos(b)); hop = .04 * h; spin = Math.sin(t * 1.75) * .5; Object.assign(aim, { list: 9 * s, yaw: 9 * Math.cos(b), kneeL: 12 + 30 * Math.max(0, s), kneeR: 12 + 30 * Math.max(0, -s), hipL: 6 + 15 * Math.max(0, s), hipR: 6 + 15 * Math.max(0, -s), outL: 38 + 24 * s, outR: 38 - 24 * s, swingL: 25, swingR: 25, elbowL: 88 + 20 * s, elbowR: 88 - 20 * s, twistL: 20, twistR: 20, curlL: 50, curlR: 50 }); }
     if (c.mood === 'spin') { spin = (1 - ease(0, 1.6, m)) * 6.28319; Object.assign(aim, { outL: 62, outR: 62, elbowL: 24, elbowR: 24, hipR: 16, kneeR: 44, ankleR: 18 }); }
   }
-  const soft = Math.min(1, dt * (c.moodT > -.5 && c.mood ? 13 : 30)); for (const j in aim) P[j] = P[j] === undefined ? aim[j] : P[j] + (aim[j] - P[j]) * soft;
+  const soft = Math.min(1, dt * (c.moodT > -.5 && c.mood ? 13 : 30)); const legs = go > .3 && !(c.moodT > -.3 && c.mood); for (const j in aim) P[j] = legs && /^(hip|knee|ankle)/.test(j) ? aim[j] : P[j] === undefined ? aim[j] : P[j] + (aim[j] - P[j]) * soft;
 
   let low = 0; const foot = c.foot;
   c.limbs.forEach(({ s, e, arm, leg, knuckles, thigh, shin }, i) => {
     const hip = -P['hip' + s] * DEG, knee = P['knee' + s] * DEG, ankle = P['ankle' + s] * DEG, tilt = -P.list * DEG;
     B['thigh' + s].quaternion.copy(q(0, hip, -P.yaw * DEG, tilt)).multiply(leg.D);
     B['shin' + s].quaternion.copy(leg.Di).multiply(q(0, knee)).multiply(leg.ED);
-    B['foot' + s].quaternion.copy(leg.EDi).multiply(q(0, ankle, e * .1)); const toes = Math.max(0, hip + knee + ankle) * .7; B['toe' + s].quaternion.copy(q(0, -toes));
+    B['foot' + s].quaternion.copy(leg.EDi).multiply(q(0, ankle, e * .1)); const toes = Math.max(0, hip + knee + ankle) * .9; B['toe' + s].quaternion.copy(q(0, -toes));
     const all = hip + knee + ankle, y = -thigh * Math.cos(hip) - shin * Math.cos(hip + knee) - e * Math.sin(P.list * DEG) * -.1, reach = Math.max(foot * Math.cos(all) + Math.sin(all) * c.sole, foot * Math.cos(all) - Math.sin(all) * .05);
     low = Math.min(low, y - reach); c.tall = thigh + shin + foot;
     const A = q(0, -P['swing' + s] * DEG, 0, e * P['out' + s] * DEG, 'ZXY').multiply(q(1, 0, e * P['twist' + s] * DEG)), flex = q(3, -P['elbow' + s] * DEG, -e * .35 * (1 - Math.min(1, P['twist' + s] / 40)));
@@ -169,9 +184,9 @@ function animateFolk(c, t, dt) {
     B['clav' + s].rotation.set(0, 0, e * (Math.max(0, P['out' + s] - 30) * .25 + .6 * breath * stand) * DEG);
     for (let f = 2; f < 6; f++) { const curl = (P['curl' + s] + f * 2) * DEG; B['f' + f + 'a' + s].quaternion.setFromAxisAngle(knuckles, curl * .7); B['f' + f + 'b' + s].quaternion.setFromAxisAngle(knuckles, curl); }
   });
-  const fly = run * .05 * Math.max(0, Math.cos(12.566 * (u - .42)));
-  B.hips.position.set(c.hips.x + .022 * w, c.hips.y - c.tall - low + fly, c.hips.z); B.hips.rotation.set(0, P.yaw * DEG, P.list * DEG);
-  B.spine.rotation.set(P.lean * .6 * DEG, -P.yaw * .8 * DEG, -P.list * .7 * DEG); B.chest.rotation.set((P.lean * .4 + .5 * breath * stand) * DEG, -P.yaw * .9 * DEG, -P.list * .5 * DEG);
+  const fly = c.moodT > 0 ? 0 : go * Math.min(...gaps);
+  B.hips.position.set(c.hips.x + .022 * w + go * mix(.02, .008) * size * side2, c.hips.y - c.tall - low + fly, c.hips.z); B.hips.rotation.set(0, P.yaw * DEG, (P.list - c.bank * .5) * DEG);
+  B.spine.rotation.set(P.lean * .6 * DEG, -P.yaw * .8 * DEG, (-P.list * .7 - c.bank * .4) * DEG); B.chest.rotation.set((P.lean * .4 + .5 * breath * stand) * DEG, -P.yaw * .9 * DEG, -P.list * .5 * DEG);
 
   // Look around, and often at each other.
   let side = Math.sin(t * .5 + id) * 7, nod = Math.sin(t * .37 + id) * 2;
@@ -200,7 +215,8 @@ function holdHands(a, b, allowed, dt) {
   const dx = b.g.position.x - a.g.position.x, dz = b.g.position.z - a.g.position.z, d = Math.hypot(dx, dz), side = y => (dx * Math.cos(y) - dz * Math.sin(y)) / (d || 1), sa = side(a.yaw), sb = side(b.yaw);
   const ok = allowed && !(a.moodT > 0) && !(b.moodT > 0) && d > .5 && d < 1.3 && sa * sb > 0 && Math.abs(sa) > .72 && Math.abs(sb) > .72; a.hold = (a.hold || 0) + ((ok ? 1 : 0) - (a.hold || 0)) * Math.min(1, dt * 7); if (a.hold < .02 || d > 1.5) return;
   if (ok) a.holdSide = sa > 0; const s = a.holdSide ? ['L', 'R'] : ['R', 'L'], arms = [a, b].map((c, i) => { c.g.updateWorldMatrix(true, true); const p = c.bones['arm' + s[i]].getWorldPosition(V3()); return { p, l: p.distanceTo(c.bones['fore' + s[i]].getWorldPosition(V3())) + c.bones['fore' + s[i]].getWorldPosition(V3()).distanceTo(c.bones['hand' + s[i]].getWorldPosition(V3())) }; });
-  const mid = arms[0].p.clone().lerp(arms[1].p, .5), gap = arms[0].p.distanceTo(arms[1].p) / 2, l = Math.min(arms[0].l, arms[1].l) * .95; mid.y = Math.min(arms[0].p.y, arms[1].p.y) - Math.sqrt(Math.max(.01, l * l - gap * gap)); mid.x += Math.sin(a.yaw) * .05; mid.z += Math.cos(a.yaw) * .05;
+  if (a.v > .4 && a.hold > .5) { const d = Math.atan2(Math.sin(a.walk + Math.PI - b.walk), Math.cos(a.walk + Math.PI - b.walk)); b.walk += d * Math.min(1, dt * 3); b.keep = a.len; }   // in step, joined hands swinging together
+  const mid = arms[0].p.clone().lerp(arms[1].p, .5), gap = arms[0].p.distanceTo(arms[1].p) / 2, l = Math.min(arms[0].l, arms[1].l) * .95; mid.y = Math.min(arms[0].p.y, arms[1].p.y) - Math.sqrt(Math.max(.01, l * l - gap * gap)); const sway = .05 + (a.holdSide ? -1 : 1) * Math.cos(a.walk) * .085 * (a.pace || 0); mid.y += Math.abs(sway) * .12; mid.x += Math.sin(a.yaw) * sway; mid.z += Math.cos(a.yaw) * sway;
   reach(a, s[0], mid, a.hold); reach(b, s[1], mid, a.hold);
 }
 

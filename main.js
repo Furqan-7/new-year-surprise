@@ -16,7 +16,7 @@ const you = person(lookOf(M, 'you')), pal = person(lookOf(M, 'partner'));
 const dress = () => { you.dress(lookOf(M, 'you')); pal.dress(lookOf(M, 'partner')); };
 you.mate = pal; pal.mate = you;
 const cat = pet(), crumbs = [];   // the cat walks where you walked
-let hug = 0, ride = null, intro = null, clock = 0, prog = 0;
+let hurry = false, hug = 0, ride = null, intro = null, clock = 0, prog = 0;
 const keys = new Set(), stick = { x: 0, y: 0 };
 let goal = null, route = null, yaw = 0, pitch = 0, drag = null, dragged = 0, stepT = 0, time = 0, stage = null, shot = null, fire = 0, look = V3(0, 1, -4), wishes = [], sayT, counting = false, night = 0;
 const MIDNIGHT = ['#120a38', '#8a3484', '#24134f', '#e3bfe6'].map(c => new T.Color(c));
@@ -42,8 +42,8 @@ function say(t, s = 4) { $('say').textContent = t; $('say').classList.add('on');
 function names() { $('dedication').textContent = `A walk back through ${M.year}, in the plaza above the clouds.`; $('who1').textContent = $('over1').textContent = M.you; $('who2').textContent = $('over2').textContent = M.partner; $('assist').textContent = `Let ${M.partner} do it`; }
 const ARRIVE = TAU / 24, doorStep = spot(0, 5.4);
 function place(r = 11.5, a = ARRIVE) {
-  const at = spot(a, r); yaw = a + Math.PI; you.g.position.copy(at); pal.g.position.copy(at).add(V3(-Math.cos(yaw) * .95, 0, Math.sin(yaw) * .95)); you.yaw = pal.yaw = yaw; you.speed = pal.speed = 0;
-  crumbs.length = 0; cat.g.position.copy(at).add(V3(Math.cos(yaw) * 1.15, 0, -Math.sin(yaw) * 1.15)); cat.yaw = yaw; hug = 0; pitch = 0; goal = route = null;
+  const at = spot(a, r); yaw = a + Math.PI; you.g.position.copy(at); pal.g.position.copy(at).add(V3(-Math.cos(yaw) * .95, 0, Math.sin(yaw) * .95)); you.yaw = pal.yaw = yaw; you.speed = pal.speed = you.go = pal.go = 0; for (const c of [you, pal]) c.last = null;
+  crumbs.length = 0; cat.g.position.copy(at).add(V3(Math.cos(yaw) * 1.15, 0, -Math.sin(yaw) * 1.15)); cat.yaw = yaw; pal.side = 1; hug = 0; pitch = 0; goal = route = null;
 }
 function enter(m) { if (mode === 'title') you.yaw = pal.yaw = yaw; mode = m; $('hud').hidden = m !== 'walk'; $('title').hidden = m !== 'title'; $('play').hidden = m !== 'game'; keys.clear(); stick.x = stick.y = 0; goal = route = null; if (m !== 'walk') document.body.classList.remove('bare'), $('show').hidden = true; }
 
@@ -69,43 +69,45 @@ function guide() {
   const p = you.g.position; if (lit < 12) { let b = -1, bd = 1e9; done.forEach((v, i) => { if (v) return; const d = Math.hypot(LAMPS[i].w.x - p.x, LAMPS[i].w.z - p.z) + i * .1; if (d < bd) bd = d, b = i; }); return walkTo(b); }
   if (!finished) return routeTo(doorStep.x, doorStep.z); const L = [...Object.values(SPOTS).map(s => s.pos), JETTY], q = L[guide.i = ((guide.i ?? -1) + 1) % L.length]; routeTo(q.x, q.z);
 }
-function move(c, dx, dz, dt, speed = 5) {
-  const l = Math.hypot(dx, dz); if (l < .05) { c.speed = 0; return false; }
-  dx /= l; dz /= l; const v = speed * Math.min(1, l), p = c.g.position, sx = dx * v * dt, sz = dz * v * dt, ok = canStand;
+const WALK = 2, RUN = 4.1;
+function move(c, dx, dz, dt, speed = WALK) {
+  const l = Math.hypot(dx, dz), want = l < .05 ? 0 : speed * Math.min(1, l); c.go = (c.go || 0) + clamp(want - (c.go || 0), -dt * 11, dt * 8); if (c.go < .12 && !want) { c.go = c.speed = 0; return false; }
+  const turn = (a, k) => c.yaw += Math.atan2(Math.sin(a - c.yaw), Math.cos(a - c.yaw)) * Math.min(1, dt * k); if (want) { dx /= l; dz /= l; c.dir = Math.atan2(dx, dz); } turn(c.dir ?? c.yaw, 8); dx = Math.sin(c.dir ?? c.yaw); dz = Math.cos(c.dir ?? c.yaw);
+  const v = c.go, p = c.g.position, sx = dx * v * dt, sz = dz * v * dt, ok = canStand;
   let went = true; if (ok(p.x + sx, p.z + sz)) { p.x += sx; p.z += sz; } else if (ok(p.x + sx, p.z)) p.x += sx; else if (ok(p.x, p.z + sz)) p.z += sz; else went = false;
-  c.speed = went ? v : 0; const a = Math.atan2(dx, dz); c.yaw += Math.atan2(Math.sin(a - c.yaw), Math.cos(a - c.yaw)) * Math.min(1, dt * 12); return went;
+  c.speed = went ? v : 0; if (!went) c.go = 0; return went;
 }
 const on = (...k) => k.some(c => keys.has(c)) ? 1 : 0;
 function walk(dt) {
   let f = on('KeyW', two ? '' : 'ArrowUp') - on('KeyS', two ? '' : 'ArrowDown') - stick.y, r = on('KeyD', two ? '' : 'ArrowRight') - on('KeyA', two ? '' : 'ArrowLeft') + stick.x;
   const p = you.g.position, fx = Math.sin(yaw), fz = Math.cos(yaw); let dx, dz;
   if (f || r) { goal = route = null; dx = fx * f - fz * r; dz = fz * f + fx * r; }
-  else { if (route && !goal) goal = route.shift() || (route = null); if (goal) { dx = goal.x - p.x; dz = goal.z - p.z; if (Math.hypot(dx, dz) < .35) { goal = null; dx = dz = 0; you.speed = route?.length ? 5 : 0; } else { const l = Math.hypot(dx, dz); dx /= l; dz /= l; } } else dx = dz = 0; }
+  else { if (route && !goal) goal = route.shift() || (route = null); if (goal) { dx = goal.x - p.x; dz = goal.z - p.z; if (Math.hypot(dx, dz) < .35) { goal = route?.length ? route.shift() : null; if (goal) { dx = goal.x - p.x; dz = goal.z - p.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; } else { route = null; dx = dz = 0; } } else { const l = Math.hypot(dx, dz); dx /= l; dz /= l; } } else dx = dz = 0; }
   const turning = !drag && dragged <= 0 && (f > 0 || goal) && !CALM || (goal && !drag);
-  if (!move(you, dx, dz, dt) && goal && (dx || dz)) { if (!route) goal = null; else if ((goal.stuck = (goal.stuck || 0) + dt) > .6) goal = null; }
+  if (!route && !goal) hurry = false; const pace2 = hurry || on('ShiftLeft', 'ShiftRight') ? RUN : WALK; if (!move(you, dx, dz, dt, pace2) && goal && (dx || dz)) { if (!route) goal = null; else if ((goal.stuck = (goal.stuck || 0) + dt) > .6) goal = null; }
   if (turning && you.speed) { const d = Math.atan2(Math.sin(you.yaw - yaw), Math.cos(you.yaw - yaw)); if (Math.abs(d) < 2.4) yaw += d * Math.min(1, dt * 1.6); }
-  dragged -= dt; if (you.speed && (stepT -= dt) < 0) { stepT = .28; Sound.step(); }
+  dragged -= dt; { const n = Math.floor(you.walk / Math.PI); if (you.speed && n !== stepT) { stepT = n; Sound.step(); } }
   // the companion
   const q = pal.g.position;
-  if (two) { f = on('ArrowUp') - on('ArrowDown'); r = on('ArrowRight') - on('ArrowLeft'); move(pal, fx * f - fz * r, fz * f + fx * r, dt); if (q.distanceTo(p) > 12) q.copy(p); }
+  if (two) { f = on('ArrowUp') - on('ArrowDown'); r = on('ArrowRight') - on('ArrowLeft'); move(pal, fx * f - fz * r, fz * f + fx * r, dt, pace2); if (q.distanceTo(p) > 12) q.copy(p); }
   else if (hug <= 0) {
     // Close by your side, near enough to hold hands. Where there is no room, one behind the other.
-    let tx = p.x - fz * .95, tz = p.z + fx * .95, beside = true; if (!canStand(tx, tz, lit)) { beside = false; tx = p.x - Math.sin(you.yaw) * 1.1; tz = p.z - Math.cos(you.yaw) * 1.1; }
+    const ux = Math.cos(you.yaw) * .95, uz = Math.sin(you.yaw) * .95, lean = (q.x - p.x) * -ux + (q.z - p.z) * uz; if (Math.abs(lean) > .25) pal.side = Math.sign(lean); const sd = pal.side || 1; let tx = p.x - ux * sd, tz = p.z + uz * sd, beside = true; if (!canStand(tx, tz, lit)) { beside = false; tx = p.x - Math.sin(you.yaw) * 1.1; tz = p.z - Math.cos(you.yaw) * 1.1; }
     const d = Math.hypot(tx - q.x, tz - q.z), face = (a, k) => pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * Math.min(1, dt * k);
     if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8));
-    else if (beside && d < .55 && (you.speed || d < .3) && !(pal.moodT > 0 && pal.mood === 'kiss')) { const k = Math.min(1, dt * 9); q.x += (tx - q.x) * k; q.z += (tz - q.z) * k; pal.speed = you.speed; face(you.yaw, 9); }
-    else if (d > (pal.speed ? .25 : .6)) { if (!move(pal, tx - q.x, tz - q.z, dt, d > 1.5 ? 7.5 : 5.6) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, 7.5); }
-    else { pal.speed = 0; face(pal.moodT > 0 && pal.mood === 'kiss' ? Math.atan2(p.x - q.x, p.z - q.z) : you.yaw, pal.mood === 'kiss' ? 8 : 4); }
+    else if (beside && d < .55 && (you.speed || d < .3) && !(pal.moodT > 0 && pal.mood === 'kiss')) { const k = Math.min(1, dt * 9); q.x += (tx - q.x) * k; q.z += (tz - q.z) * k; pal.speed = pal.go = you.speed; pal.dir = you.yaw; face(you.yaw, 9); }
+    else if (d > (pal.speed ? .12 : .32)) { if (!move(pal, tx - q.x, tz - q.z, dt, Math.max(you.speed, WALK * .6) * (d > 1.5 ? 1.6 : d > .6 ? 1.3 : 1.1)) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, Math.max(you.speed, WALK) * 1.5); }
+    else { pal.speed = pal.go = 0; face(pal.moodT > 0 && pal.mood === 'kiss' ? Math.atan2(p.x - q.x, p.z - q.z) : you.yaw, pal.mood === 'kiss' ? 8 : 4); }
   }
   action = nearest(); $('act').hidden = !action; if (action && $('actText').textContent !== action.text) $('actText').textContent = action.text;
-  const gt = lit < 12 ? 'Walk me to the next month' : finished ? 'Show me something to do' : 'Walk me to the tower'; $('guide').hidden = !!action || !!route; if ($('guide').textContent !== gt) $('guide').textContent = gt; minimap(dt);
+  let gt = lit < 12 ? 'Walk me to the next month' : finished ? 'Show me something to do' : 'Walk me to the tower'; const far = route && !hurry && route.length + Math.hypot((goal || p).x - p.x, (goal || p).z - p.z) / 3 > 2; if (far) gt = 'Run there'; $('guide').hidden = !far && (!!action || !!route); if ($('guide').textContent !== gt) $('guide').textContent = gt; minimap(dt);
 }
 
 /* ---------- games ---------- */
 /* ---------- the cat, hugs, and the balloon ---------- */
 function catWalk(dt) {
   const p = you.g.position, q = cat.g.position, last = crumbs[crumbs.length - 1]; if (ride) return; if (!last || Math.hypot(last.x - p.x, last.z - p.z) > .3) crumbs.push({ x: p.x, z: p.z }); while (crumbs.length > 6) crumbs.shift();
-  const far = Math.hypot(p.x - q.x, p.z - q.z), sx = p.x + Math.cos(yaw) * 1.15 + Math.sin(yaw) * .3, sz = p.z - Math.sin(yaw) * 1.15 + Math.cos(yaw) * .3, by = Math.hypot(sx - q.x, sz - q.z), side = far < 3 && canStand(sx, sz, lit), to = side ? (by > (cat.speed ? .15 : .9) ? { x: sx, z: sz } : null) : crumbs.length > 4 && far > 1.5 ? crumbs[0] : null; if (far > 9) { q.set(crumbs[0].x, 0, crumbs[0].z); return; } if (!to) { cat.speed = 0; return; }
+  const far = Math.hypot(p.x - q.x, p.z - q.z), sd = two ? 1 : pal.side || 1, cy = you.yaw, sx = p.x + Math.cos(cy) * 1.15 * sd + Math.sin(cy) * .3, sz = p.z - Math.sin(cy) * 1.15 * sd + Math.cos(cy) * .3, by = Math.hypot(sx - q.x, sz - q.z), side = far < 3 && canStand(sx, sz, lit), to = side ? (by > (cat.speed ? .15 : .9) ? { x: sx, z: sz } : null) : crumbs.length > 4 && far > 1.5 ? crumbs[0] : null; if (far > 9) { q.set(crumbs[0].x, 0, crumbs[0].z); return; } if (!to) { cat.speed = 0; return; }
   const dx = to.x - q.x, dz = to.z - q.z, d = Math.hypot(dx, dz); if (d < .12) { cat.speed = 0; return; } cat.speed = Math.min(6.4, 1.5 + far * 1.5 + d); const k = Math.min(1, cat.speed * dt / d); q.x += dx * k; q.z += dz * k; const a = Math.atan2(dx, dz); cat.yaw += Math.atan2(Math.sin(a - cat.yaw), Math.cos(a - cat.yaw)) * Math.min(1, dt * 10);
 }
 const gapForHug = () => you.look?.style === 'lifelike' && you.skeleton ? .5 : .8;
@@ -215,7 +217,7 @@ $('personalise').onclick = () => { fill(); $('e-note').textContent = ''; $('edit
 // The way in: one long pass around the island and past the clock, ending at your shoulders.
 const FLY = 10.5, legs = [[.5, 74, 13, 9], [-.35, 50, 10, 8], [-1.6, 37, 13, 9], [-2.9, 17.5, 17, 14.5], [-4.1, 12.5, 16.2, 14.5], [-5.25, 17, 8.5, 6]], track = V3(), aimAt = V3();
 function chase() { const h = 3.5, d = 7.6, p = you.g.position; return { pos: V3(p.x - Math.sin(yaw) * d, h, p.z - Math.cos(yaw) * d), at: V3(p.x + Math.sin(yaw) * 2.5, 2.3, p.z + Math.cos(yaw) * 2.5) }; }
-function arrive() { intro = null; $('over').hidden = true; cameraWork.cut = CALM; enter('walk'); canvas.focus(); say(matchMedia('(pointer:coarse)').matches ? 'Use the stick to walk, drag to look around.' : 'Walk with W A S D or the arrow keys. Drag to look around.', 6); setTimeout(() => mode === 'walk' && !finished && say('Twelve gates, twelve months. Start with any of them.', 5), 6500); }
+function arrive() { intro = null; $('over').hidden = true; cameraWork.cut = CALM; enter('walk'); canvas.focus(); say(matchMedia('(pointer:coarse)').matches ? 'Use the stick to walk, drag to look around.' : 'Walk with W A S D or the arrow keys. Hold Shift to run. Drag to look around.', 6); setTimeout(() => mode === 'walk' && !finished && say('Twelve gates, twelve months. Start with any of them.', 5), 6500); }
 function flyIn(dt) {
   if (!intro) return; intro.t += dt; const t = intro.t, e = chase(), n = Math.round(Math.hypot(e.pos.x, e.pos.z) * 10) / 10, end = [ARRIVE - TAU, n, e.pos.y, 0], L = [...legs, end], u = clamp(t / FLY, 0, 1); let q = u * u * (3 - 2 * u) * .55 + u * .45; q *= L.length - 1; const k = Math.min(L.length - 2, Math.floor(q)), f = q - k, at = (c, j) => { const P = i => L[clamp(i, 0, L.length - 1)][j], a = P(c - 1), b = P(c), d = P(c + 1), g = P(c + 2); return .5 * (2 * b + (d - a) * f + (2 * a - 5 * b + 4 * d - g) * f * f + (3 * b - a - 3 * d + g) * f * f * f); };
   track.copy(spot(at(k, 0), at(k, 1) * (camera.aspect < 1 && k < 2 ? 1.15 : 1), at(k, 2))); aimAt.set(0, at(k, 3), 0).lerp(e.at, ease(.78, .98, u)); camera.position.copy(track); look.copy(aimAt); camera.lookAt(look); $('over').classList.toggle('on', t > 2.6 && t < 7.4); if (t >= FLY) arrive();
@@ -224,7 +226,7 @@ $('skip').onclick = () => { if (intro) { cameraWork.cut = true; arrive(); } };
 $('begin').onclick = () => { Sound.start(); place(); if (CALM) { cameraWork.cut = true; return arrive(); } enter('story'); intro = { t: 0 }; $('over').hidden = false; $('skip').focus(); };
 $('restart').onclick = () => { finished = counting = false; fire = 0; setLit(0, true); place(); cameraWork.cut = true; $('restart').hidden = true; $('begin').textContent = 'Step onto the plaza'; };
 $('months').onclick = () => $('list').showModal(); $('bMoves').onclick = e => { const v = $('emotes').hidden = !$('emotes').hidden; $('bMoves').ariaExpanded = !v; };
-$('act').onclick = () => action?.run(); $('guide').onclick = guide; $('leave').onclick = leave; $('assist').onclick = () => { if (stage) stage.auto = true; };
+$('act').onclick = () => action?.run(); $('guide').onclick = () => route ? hurry = true : guide(); $('leave').onclick = leave; $('assist').onclick = () => { if (stage) stage.auto = true; };
 $('bSound').onclick = e => { const v = Sound.toggle(); $('bSound').ariaPressed = v; say(v ? 'Sound on' : 'Sound off', 1.5); };
 $('bTwo').onclick = e => { two = !two; $('bTwo').ariaPressed = two; say(two ? `${M.you} walks with WASD, ${M.partner} with the arrow keys.` : `${M.partner} will follow along again.`, 5); };
 $('bHide').onclick = () => { $('hud').hidden = true; $('show').hidden = false; }; $('show').onclick = () => { $('hud').hidden = false; $('show').hidden = true; };
