@@ -7,8 +7,8 @@ window.MEMORIES = {
   year: 2026,           // the year you are looking back on
   // hairStyle: long, short, bun or curly. outfit: coat or jacket.
   looks: {
-    you:     { hairStyle: "long",  hair: "#3a2019", skin: "#c98d66", outfit: "coat",   clothes: "#b3324c", scarf: "#f4dfc2" },
-    partner: { hairStyle: "short", hair: "#1d1718", skin: "#b67a54", outfit: "jacket", clothes: "#2f6f66", scarf: "#e9a23b" }
+    you:     { hairStyle: "long",  hair: "#3a2019", skin: "#d39a74", outfit: "coat",   clothes: "#a32e45", scarf: "#e9d8bd" },
+    partner: { hairStyle: "short", hair: "#1f1715", skin: "#c48a62", outfit: "jacket", clothes: "#2f5f5a", scarf: "#c98a35" }
   },
   months: [
     { title: "The first cold walk",   text: "You said ten minutes. We were out for three hours and came home with one glove each.", photo: "" },

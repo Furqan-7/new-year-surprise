@@ -23,7 +23,7 @@ function drawYear() {
 function say(t, s = 4) { $('say').textContent = t; $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'), s * 1000); }
 function names() { $('dedication').textContent = `For ${M.you}, from ${M.partner}. A walk back through ${M.year}, one lamp at a time.`; $('assist').textContent = `Let ${M.partner} do it`; }
 function place(i) {
-  const p = STOPS[i], d = i === 13 ? { x: 0, z: 7.5 } : { x: 0, z: 1.2 }; you.g.position.set(p.x + d.x, 0, p.z + d.z); pal.g.position.set(p.x + d.x + 1.1, 0, p.z + d.z + .6);
+  const p = STOPS[i], d = i === 13 ? { x: 0, z: 7.5 } : { x: 0, z: 1.2 }; you.g.position.set(p.x + d.x, 0, p.z + d.z); pal.g.position.set(p.x + d.x + .74, 0, p.z + d.z + .1);
   yaw = i === 13 ? Math.PI : PATH[Math.min(i * 40, PATH.length - 1)].yaw; you.yaw = pal.yaw = yaw; goal = route = null;
 }
 function enter(m) { if (mode === 'title') you.yaw = pal.yaw = yaw; mode = m; $('hud').hidden = m !== 'walk'; $('title').hidden = m !== 'title'; $('play').hidden = m !== 'game'; keys.clear(); stick.x = stick.y = 0; goal = route = null; if (m !== 'walk') document.body.classList.remove('bare'), $('show').hidden = true; }
@@ -166,14 +166,14 @@ addEventListener('resize', resize);
 function cameraWork(dt) {
   let pos, at, k = CALM ? 1 : Math.min(1, dt * 2.6); const fov = mode === 'game' ? 45 : camera.aspect < .8 ? 56 : 45; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   tower.visible = mode !== 'game'; const p = you.g.position; if (shot) ({ pos, at } = shot);
-  else if (mode === 'title') { const a = CALM ? .5 : .5 + Math.sin(time * .1) * .2, wide = camera.aspect > 1; pos = V3(p.x + (wide ? 0 : .8) - Math.sin(a) * 6, 2.5, p.z + Math.cos(a) * (wide ? 7.5 : 9)); at = V3(p.x + (wide ? -1.4 : 1.1), wide ? 1.9 : 1, p.z - 4); }
+  else if (mode === 'title') { const a = CALM ? .5 : .5 + Math.sin(time * .1) * .2, wide = camera.aspect > 1; pos = V3(p.x + (wide ? 0 : .8) - Math.sin(a) * (wide ? 2.6 : 3.4), 1.75, p.z + Math.cos(a) * (wide ? 4.5 : 5.6)); at = V3(p.x + (wide ? -.5 : .45), wide ? 1.35 : 1.05, p.z - .5); }
   else { let d = 8.6 + (two ? p.distanceTo(pal.g.position) * .5 : 0); const c = two ? p.clone().lerp(pal.g.position, .5) : p, h = 4.1 + pitch * 7, b = STOPS[13]; for (let q = 1; q < d; q += .3) if (Math.hypot(c.x - Math.sin(yaw) * q - b.x, c.z - Math.cos(yaw) * q - b.z) < 3.3) { d = Math.max(1.5, q); break; } pos = V3(c.x - Math.sin(yaw) * d, Math.max(.8, h), c.z - Math.cos(yaw) * d); at = V3(c.x + Math.sin(yaw) * 2.5, 1.7 - pitch * 5, c.z + Math.cos(yaw) * 2.5); k = CALM ? 1 : Math.min(1, dt * 5); }
   if (cameraWork.cut) { k = 1; cameraWork.cut = false; } camera.position.lerp(pos, k); look.lerp(at, k); camera.lookAt(look);
 }
 function atmosphere(dt) {
-  const z = clamp(-you.g.position.z / 15, 0, 13), i = Math.min(12, Math.floor(z)), f = z - i; Sound.month(Math.round(Math.min(12, z))); hour.forEach((c, k) => c.copy(HOURS[i][k]).lerp(HOURS[i + 1][k], f).lerp(MIDNIGHT[k], night * clamp(z - 12, 0, 1))); night += ((finished || counting ? 1 : 0) - night) * Math.min(1, dt * .5); scene.fog.color.copy(hour[1]).lerp(hour[0], .22); sun.color.copy(hour[3]); hemi.color.copy(hour[3]); hemi.groundColor.copy(hour[2]);
+  const z = clamp(-you.g.position.z / 15, 0, 13), i = Math.min(12, Math.floor(z)), f = z - i; Sound.month(Math.round(Math.min(12, z))); hour.forEach((c, k) => c.copy(HOURS[i][k]).lerp(HOURS[i + 1][k], f).lerp(MIDNIGHT[k], night * clamp(z - 12, 0, 1))); night += ((finished || counting ? 1 : 0) - night) * Math.min(1, dt * .5); scene.fog.color.copy(hour[1]).lerp(hour[0], .22); sun.color.copy(hour[3]).lerp(WHITE, .55); hemi.color.copy(sun.color); hemi.groundColor.copy(hour[2]); lightFromSky(z + night * 2);
   const p = stage ? stage.root.position : you.g.position; sun.target.position.copy(p); sun.position.set(p.x + 11, 22, p.z + 13); sky.position.copy(camera.position); sky.material.uniforms.t.value = water.material.uniforms.t.value = time; water.position.x = p.x; water.position.z = p.z;
-  let best = null, bd = 1e9; LAMPS.forEach((l, n) => { l.on += (l.goal - l.on) * Math.min(1, dt * 2.2); l.head.emissiveIntensity = l.on * 1.1; l.halo.material.opacity = l.on * (.6 + Math.sin(time * 2 + n) * .05); lampU[n].w = l.on; const d = l.w.distanceTo(p); if (d < bd) bd = d, best = l; });
+  let best = null, bd = 1e9; LAMPS.forEach((l, n) => { l.on += (l.goal - l.on) * Math.min(1, dt * 2.2); l.head.emissiveIntensity = l.on * 1.5; l.halo.material.opacity = l.on * (.6 + Math.sin(time * 2 + n) * .05); lampU[n].w = l.on; const d = l.w.distanceTo(p); if (d < bd) bd = d, best = l; });
   nearLight.position.copy(best.w).setY(3.4); nearLight.color.set(best.c); nearLight.intensity = best.on * 26; const b = lampU[12].w += ((finished ? 1 : 0) - lampU[12].w) * Math.min(1, dt * 1.5); bigHead.emissiveIntensity = b * 1.4; bigHalo.material.opacity = b * .8; beamMat.opacity = b * .13; beams.rotation.y = time * .5;
   floats.forEach(q => { q.g.position.y = -.78 + Math.sin(time * 1.3 + q.p) * .07; q.g.rotation.z = Math.sin(time + q.p) * .08; });
 }
@@ -182,7 +182,9 @@ function step(dt) {
   time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); raisePlanks(lit, dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
   wishes = wishes.filter(w => { w.t += dt; w.g.position.y += dt * (.9 + w.t * .02); w.g.position.x += Math.sin(w.t * .6) * dt * .3; if (w.t > 60) scene.remove(w.g); return w.t <= 60; }); cameraWork(dt);
 }
-let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now; step(dt); renderer.render(scene, camera); }
+// If a device cannot keep up, draw fewer pixels, then drop to plain shadows.
+let slow = 0, seen = 0; function pace(ms) { if (document.hidden || ms > 400 || ++seen < 30) return; slow += (ms - slow) * .05; if (seen % 60 || slow < 30) return; const r = renderer.getPixelRatio(); if (r > .8) { renderer.setPixelRatio(Math.max(.75, r * .8)); resize(); slow = 16; } else if (sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); sun.shadow.map?.dispose(); sun.shadow.map = null; slow = 16; } }
+let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); pace(now - last); last = now; step(dt); renderer.render(scene, camera); }
 
 function boot(d = {}) {
   const p = d.lit !== undefined ? d : store.get('progress') || {}; finished = !!p.finished; setLit(clamp(p.lit | 0, 0, 12), true); place(finished ? 13 : lit); names();
