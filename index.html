@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Twelve Lamps</title>
-<meta name="claude:search" content="A 3D year-in-review gift to walk through. Two little candle people cross a lagoon pier, play a short game at each of twelve month lamps, and open a photo memory at every one. It ends with a letter, a midnight countdown and fireworks. Names, captions, photos and the letter can be changed on the page.">
+<meta name="claude:search" content="A 3D year-in-review gift to walk through. A couple crosses a lagoon pier, plays a short game at each of twelve month lamps, and opens a photo memory at every one. It ends with a letter, a midnight countdown and fireworks. Their hair, skin and clothes, the names, captions, photos and the letter can be changed on the page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -60,8 +60,14 @@
   <h2>Make it yours</h2>
   <p>Changes are kept in this browser only. To put them in the gift itself, copy them into <code>memories.js</code>.</p>
   <div class="two"><label>Their name<input id="e-you" maxlength="24"></label><label>Your name<input id="e-partner" maxlength="24"></label>
-  <label>Year to look back on<input id="e-year" type="number" min="1900" max="2999"></label>
-  <label>Month<select id="e-month"></select></label></div>
+  <label>Year to look back on<input id="e-year" type="number" min="1900" max="2999"></label></div>
+ <h3>How you look</h3>
+  <div class="two"><label>Person<select id="e-who"><option value="you">Them</option><option value="partner">You</option></select></label>
+  <label>Hair<select id="l-hairStyle"><option value="long">Long</option><option value="short">Short</option><option value="bun">Bun</option><option value="curly">Curly</option></select></label>
+  <label>Hair colour<input type="color" id="l-hair"></label><label>Skin<input type="color" id="l-skin"></label>
+  <label>Outfit<select id="l-outfit"><option value="coat">Long coat</option><option value="jacket">Jacket</option></select></label>
+  <label>Outfit colour<input type="color" id="l-clothes"></label><label>Scarf colour<input type="color" id="l-scarf"></label></div>
+  <h3>Your year</h3><label>Month<select id="e-month"></select></label>
   <label>Memory title<input id="e-title" maxlength="60"></label>
   <label>What happened<textarea id="e-text" rows="3" maxlength="260"></textarea></label>
   <label>Photo<input id="e-photo" type="file" accept="image/*"></label>
@@ -80,6 +86,7 @@
 <script src="memories.js"></script>
 <script src="sound.js"></script>
 <script src="world.js"></script>
+<script src="people.js"></script>
 <script src="games.js"></script>
 <script src="main.js"></script>
 </body>

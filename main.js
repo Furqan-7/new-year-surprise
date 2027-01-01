@@ -5,7 +5,8 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem('twelve-la
 const copy = o => JSON.parse(JSON.stringify(o));
 let M = store.get('memories') || copy(window.MEMORIES);
 let lit = 0, finished = false, mode = 'title', two = false;   // mode: title, walk, game, card, story
-const you = candle(0xfff0e4, 0x3fa8a0, 0xffc247), pal = candle(0xffc9cc, 0xffb43d, 0xff8a5c);
+const you = person(lookOf(M, 'you')), pal = person(lookOf(M, 'partner'));
+const dress = () => { you.dress(lookOf(M, 'you')); pal.dress(lookOf(M, 'partner')); };
 const keys = new Set(), stick = { x: 0, y: 0 };
 let goal = null, route = null, yaw = 0, pitch = 0, drag = null, dragged = 0, stepT = 0, time = 0, stage = null, shot = null, fire = 0, look = V3(0, 1, -4), wishes = [], sayT, counting = false, night = 0;
 const MIDNIGHT = ['#120a38', '#8a3484', '#24134f', '#e3bfe6'].map(c => new T.Color(c));
@@ -61,7 +62,7 @@ function walk(dt) {
   // the companion
   const q = pal.g.position;
   if (two) { f = on('ArrowUp') - on('ArrowDown'); r = on('ArrowRight') - on('ArrowLeft'); move(pal, fx * f - fz * r, fz * f + fx * r, dt); if (q.distanceTo(p) > 12) q.copy(p); }
-  else { const tx = p.x - fz * 1.25 - fx * .2, tz = p.z + fx * 1.25 - fz * .2, d = Math.hypot(tx - q.x, tz - q.z); if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8)); else if (d > (pal.speed ? .25 : 1)) { if (!move(pal, tx - q.x, tz - q.z, dt, d > 1.5 ? 6.2 : 4.6) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, 6); } else { pal.speed = 0; if (!you.speed) { const a = Math.atan2(p.x - q.x, p.z - q.z); pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * dt * 2; } } }
+  else { let tx = p.x - fz * 1.15 - fx * .2, tz = p.z + fx * 1.15 - fz * .2; if (!canStand(tx, tz, lit)) { tx = p.x - Math.sin(you.yaw) * 1.2; tz = p.z - Math.cos(you.yaw) * 1.2; } const d = Math.hypot(tx - q.x, tz - q.z); if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8)); else if (d > (pal.speed ? .25 : 1)) { if (!move(pal, tx - q.x, tz - q.z, dt, d > 1.5 ? 7.5 : 4.8) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, 7.5); } else { pal.speed = 0; if (!you.speed) { const a = Math.atan2(p.x - q.x, p.z - q.z); pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * dt * 2; } } }
   action = nearest(); $('act').hidden = !action; if (action && $('act').textContent !== action.text) $('act').textContent = action.text;
   const gt = finished && p.distanceTo(STOPS[13]) < 10.5 ? 'Show me something to do' : 'Walk me there'; $('guide').hidden = !!action && !finished; if ($('guide').textContent !== gt) $('guide').textContent = gt;
 }
@@ -101,7 +102,7 @@ function leave() { const pos = stage.root.position.clone(), a = stage.root.rotat
 /* ---------- memories, letter, midnight ---------- */
 let cardBack = false;
 function openCard(i, again) {
-  cardBack = again; const c = $('card'), m = M.months[i], cv = c.querySelector('canvas'), im = c.querySelector('img'), fallback = () => { im.hidden = true; cv.hidden = false; paintMemory(cv, i); };
+  cardBack = again; const c = $('card'), m = M.months[i], cv = c.querySelector('canvas'), im = c.querySelector('img'), fallback = () => { im.hidden = true; cv.hidden = false; paintMemory(cv, i, [lookOf(M, 'you'), lookOf(M, 'partner')]); };
   c.querySelector('h2').textContent = m.title || MONTHS[i]; c.querySelector('p').textContent = m.text; if (m.photo) { im.onerror = fallback; im.src = m.photo; im.alt = m.title; im.hidden = false; cv.hidden = true; } else fallback();
   $('cardOk').textContent = again ? 'Close' : 'Keep walking'; if (!c.open) c.showModal();
 }
@@ -125,14 +126,17 @@ $('wishOk').onclick = sendWish; $('wishText').onkeydown = e => { if (e.key === '
 /* ---------- make it yours ---------- */
 const F = { you: ['you'], partner: ['partner'], year: ['year'], greeting: ['letter', 'greeting'], body: ['letter', 'body'], signoff: ['letter', 'signoff'] };
 MONTHS.forEach((m, i) => $('e-month').add(new Option(m, i))); const mon = () => M.months[+$('e-month').value];
-function fill() { for (const k in F) $('e-' + k).value = F[k].reduce((o, p) => o[p], M); $('e-title').value = mon().title; $('e-text').value = mon().text; $('e-photo').value = ''; $('e-nophoto').hidden = !mon().photo; }
+const LK = ['hairStyle', 'hair', 'skin', 'outfit', 'clothes', 'scarf'], who = () => $('e-who').value;
+for (const k of LK) $('l-' + k).oninput = e => { M.looks ||= {}; (M.looks[who()] ||= lookOf(M, who()))[k] = e.target.value; dress(); keep(); };
+const fillLook = () => { const L = lookOf(M, who()); for (const k of LK) $('l-' + k).value = L[k]; }; $('e-who').onchange = fillLook;
+function fill() { fillLook(); for (const k in F) $('e-' + k).value = F[k].reduce((o, p) => o[p], M); $('e-title').value = mon().title; $('e-text').value = mon().text; $('e-photo').value = ''; $('e-nophoto').hidden = !mon().photo; }
 const keep = () => { names(); $('e-note').textContent = store.set('memories', M) ? 'Saved in this browser.' : 'This browser has no room left to keep that. It will last until you close the page.'; };
 for (const k in F) $('e-' + k).oninput = e => { const p = F[k]; (p[1] ? M[p[0]] : M)[p[1] || p[0]] = k === 'year' ? +e.target.value || M.year : e.target.value; keep(); };
 $('e-title').oninput = e => { mon().title = e.target.value; keep(); }; $('e-text').oninput = e => { mon().text = e.target.value; keep(); }; $('e-month').onchange = fill;
 $('e-photo').onchange = async e => { const f = e.target.files[0], m = mon(); if (!f) return; try { const b = await createImageBitmap(f), k = Math.min(1, 900 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); m.photo = c.toDataURL('image/jpeg', .8); keep(); $('e-nophoto').hidden = false; } catch { $('e-note').textContent = 'That picture could not be opened. Try a JPEG or PNG.'; } };
 $('e-nophoto').onclick = () => { mon().photo = ''; keep(); fill(); };
 $('e-copy').onclick = async () => { try { await navigator.clipboard.writeText('window.MEMORIES = ' + JSON.stringify(M, null, 2) + ';\n'); $('e-note').textContent = 'Copied. Paste it over everything in memories.js.'; } catch { $('e-note').textContent = 'Copying is blocked in this browser.'; } };
-$('e-reset').onclick = e => { if (e.target.dataset.sure) { M = copy(window.MEMORIES); store.set('memories', null); names(); fill(); $('e-note').textContent = 'Back to the original words.'; delete e.target.dataset.sure; e.target.textContent = 'Undo all changes'; } else { e.target.dataset.sure = 1; e.target.textContent = 'Really undo everything?'; } };
+$('e-reset').onclick = e => { if (e.target.dataset.sure) { M = copy(window.MEMORIES); store.set('memories', null); dress(); names(); fill(); $('e-note').textContent = 'Back to the original words.'; delete e.target.dataset.sure; e.target.textContent = 'Undo all changes'; } else { e.target.dataset.sure = 1; e.target.textContent = 'Really undo everything?'; } };
 $('personalise').onclick = () => { fill(); $('e-note').textContent = ''; $('edit').showModal(); };
 
 /* ---------- buttons, keys, touch ---------- */

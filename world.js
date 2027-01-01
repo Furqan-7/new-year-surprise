@@ -1,4 +1,4 @@
-// The place: sky, lagoon, pier, lamp houses, lighthouse and the candle folk.
+// The place: sky, lagoon, pier, lamp houses, and the lighthouse.
 const T = THREE, V3 = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const LAMP_COLORS = [0x9ff3ff, 0xff7fa6, 0xb8f28a, 0xa9b4ff, 0xff9fd0, 0xffdb5c, 0x5ff0d2, 0xd59bff, 0xffa24d, 0xff7a3d, 0xff6464, 0xfff0c9];
@@ -193,33 +193,6 @@ for (let i = 0; i < 46; i++) {
 }
 const floats = Array.from({ length: 26 }, (_, i) => { const g = new T.Group(); g.position.set((i % 2 ? 1 : -1) * rnd(8, 22) , -.75, 8 - i * 8.6); scene.add(g); mesh(g, 'bowl', [0xff9fb0, 0xffd08a, 0xfff1ea][i % 3], 0, .25, 0, .45, .28, .45, false); mesh(g, 'ball', glowMat(0xffe0a0), 0, .28, 0, .12, .2, .12, false); glow(g, 0xffb070, 1.7, 0, .35, 0, .55); return { g, p: rnd(0, 6) }; });
 
-/* ---------- candle folk ---------- */
-function candle(wax, scarf, flame) {
-  const g = new T.Group(), body = new T.Group(); g.add(body); scene.add(g);
-  const prof = [[0, 0], [.46, 0], [.5, .1], [.43, .45], [.4, .95], [.43, 1.12], [.36, 1.25], [.16, 1.22], [0, 1.16]].map(p => new T.Vector2(...p));
-  mesh(body, new T.LatheGeometry(prof, 26), wax, 0, .16);
-  [[1.05, .9], [1.9, .68], [2.7, .95], [4, .75], [5.2, .88]].forEach(([a, y]) => { mesh(body, 'ball', wax, Math.sin(a) * .4, y + .22, Math.cos(a) * .4, .1, .28, .09); });
-  const s = mesh(body, 'ring', scarf, 0, .7, 0, .41, .41, 1.5); s.rotation.x = Math.PI / 2; const tail = mesh(body, 'box', scarf, -.24, .5, .44, .15, .42, .06); tail.rotation.z = -.15;
-  const eyes = [-.15, .15].map(x => mesh(body, 'ball', glowMat(0x35103f), x, 1, .375, .052, .085, .03, false));
-  for (const x of [-.26, .26]) mesh(body, 'ball', 0xff9a9a, x, .88, .335, .06, .035, .02, false);
-  const feet = [-.18, .18].map(x => mesh(g, 'ball', scarf, x, .1, .05, .14, .1, .2));
-  const arms = [-1, 1].map(k => { const a = new T.Group(); a.position.set(k * .42, .78, 0); body.add(a); mesh(a, 'ball', wax, k * .07, -.14, .02, .09, .2, .09); return a; });
-  mesh(body, 'cyl', 0x35103f, 0, 1.42, 0, .025, .16, .025, false);
-  const f = new T.Group(); f.position.y = 1.5; body.add(f); const fm = glowMat(flame);
-  mesh(f, 'ball', fm, 0, .1, 0, .13, .14, .13, false); mesh(f, 'cone', fm, 0, .31, 0, .115, .34, .115, false); mesh(f, 'ball', glowMat(0xffffff), 0, .1, .07, .06, .09, .07, false); glow(f, flame, 2.1, 0, .18, 0, .6);
-  return { g, body, feet, arms, eyes, f, yaw: 0, walk: 0, speed: 0, mood: '', moodT: 0, blink: 2 };
-}
-function animateFolk(c, t, dt) {
-  c.walk += dt * (c.speed > .2 ? 11 : 0); const k = Math.min(1, c.speed / 3), s = Math.sin(c.walk);
-  c.feet.forEach((f, i) => { const q = i ? s : -s; f.position.z = .05 + q * .2 * k; f.position.y = .1 + Math.max(0, Math.cos(c.walk) * (i ? 1 : -1)) * .12 * k; });
-  c.body.position.y = Math.abs(s) * .07 * k + Math.sin(t * 2 + c.yaw) * .012; c.body.rotation.set(k * .08, 0, s * .05 * k);
-  c.arms[0].rotation.set(s * .6 * k, 0, -.2); c.arms[1].rotation.set(-s * .6 * k, 0, .2);
-  c.f.scale.set(1 + Math.sin(t * 13 + c.walk) * .06, 1 + Math.sin(t * 9) * .1, 1); c.f.rotation.x = -k * .5; c.f.rotation.z = Math.sin(t * 5) * .08;
-  let hop = 0, spin = 0; if (c.moodT > 0) { c.moodT -= dt; const m = c.moodT; if (c.mood === 'wave') c.arms[1].rotation.z = 2.5 + Math.sin(t * 13) * .4; if (c.mood === 'hop') { hop = Math.abs(Math.sin(m * 6)) * .7; c.arms.forEach((a, i) => a.rotation.z = (i ? 1 : -1) * 2.2); } if (c.mood === 'spin') { spin = m * 8; hop = .12; c.arms.forEach((a, i) => a.rotation.z = (i ? 1 : -1) * 1.5); } }
-  c.g.position.y = hop; c.g.rotation.y = c.yaw + spin;
-  if ((c.blink -= dt) < 0) c.blink = 2 + Math.random() * 3; c.eyes.forEach(e => e.scale.y = c.blink < .12 ? .012 : .085);
-}
-
 /* ---------- sparks: fireworks, splashes, celebrations ---------- */
 const N = 2600, sp = { pos: new Float32Array(N * 3).fill(-999), col: new Float32Array(N * 3), vel: new Float32Array(N * 3), life: new Float32Array(N), c: new Float32Array(N * 3), g: new Float32Array(N), next: 0 };
 const sparkGeo = new T.BufferGeometry(); sparkGeo.setAttribute('position', new T.BufferAttribute(sp.pos, 3)); sparkGeo.setAttribute('color', new T.BufferAttribute(sp.col, 3));
@@ -233,7 +206,7 @@ function updateSparks(dt) {
 }
 
 /* ---------- painted scene for a month with no photo ---------- */
-function paintMemory(cv, m) {
+function paintMemory(cv, m, looks) {
   const x = cv.getContext('2d'), W = cv.width, H = cv.height, h = HOURS[m + 1].map(c => '#' + c.getHexString()), lamp = '#' + tmpC.set(LAMP_COLORS[m]).getHexString(), R = n => { const v = Math.sin(n * 91.7 + m * 13) * 4375.5; return v - Math.floor(v); };
   const g = x.createLinearGradient(0, 0, 0, H * .7); g.addColorStop(0, h[0]); g.addColorStop(1, h[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
   x.fillStyle = lamp; x.beginPath(); x.arc(W * (.25 + R(1) * .5), H * .3, 62, 0, 7); x.fill();
@@ -241,7 +214,7 @@ function paintMemory(cv, m) {
   for (let i = 0; i < 9; i++) { const px = R(i + 3) * W, py = H * .7 + R(i + 20) * 40, s = 30 + R(i + 40) * 40; x.fillStyle = [h[2], h[0]][i % 2]; x.beginPath(); if (m < 2 || m > 9) { x.moveTo(px - s * .5, py); x.lineTo(px, py - s * 2); x.lineTo(px + s * .5, py); } else x.arc(px, py - s * .6, s * .7, 0, 7); x.fill(); }
   const snow = m === 0 || m === 11, rain = m === 3; x.strokeStyle = x.fillStyle = '#ffffffb0'; x.lineWidth = 3;
   if (snow || rain || m === 7) for (let i = 0; i < 60; i++) { const px = R(i + 60) * W, py = R(i + 200) * H * .8; x.beginPath(); if (rain) { x.moveTo(px, py); x.lineTo(px - 6, py + 22); x.stroke(); } else { x.arc(px, py, 1.5 + R(i) * 3, 0, 7); x.fill(); } }
-  if (m === 2) { x.fillStyle = '#ff7f78'; x.beginPath(); x.moveTo(560, 90); x.lineTo(600, 140); x.lineTo(560, 210); x.lineTo(520, 140); x.fill(); x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(560, 210); x.quadraticCurveTo(600, 330, 420, 400); x.stroke(); }
-  [[W * .43, '#ffe9df', '#3fa8a0'], [W * .57, '#ffc3c8', '#ffb43d']].forEach(([px, wax, sc], i) => { const y = H * .9, s = 1 - i * .08; x.save(); x.translate(px, y); x.scale(s, s); x.rotate((i ? -1 : 1) * .05); x.fillStyle = wax; x.beginPath(); x.roundRect(-42, -150, 84, 150, [34, 34, 18, 18]); x.fill(); x.fillStyle = sc; x.fillRect(-45, -82, 90, 17); x.fillRect(i ? 14 : -32, -74, 18, 42); x.fillStyle = '#35103f'; for (const e of [-15, 15]) { x.beginPath(); x.ellipse(e, -113, 5, 9, 0, 0, 7); x.fill(); } x.shadowColor = '#ffb050'; x.shadowBlur = 40; x.fillStyle = '#ffd56b'; x.beginPath(); x.moveTo(0, -206); x.quadraticCurveTo(26, -165, 0, -154); x.quadraticCurveTo(-26, -165, 0, -206); x.fill(); x.restore(); });
-  if (rain) { x.fillStyle = '#ffd76a'; x.beginPath(); x.arc(W / 2, H * .57, 140, Math.PI, 0); x.fill(); x.fillStyle = '#fff1ea'; x.fillRect(W / 2 - 3, H * .55, 6, 130); }
+  if (m === 2) { x.fillStyle = '#ff7f78'; x.beginPath(); x.moveTo(560, 90); x.lineTo(600, 140); x.lineTo(560, 210); x.lineTo(520, 140); x.fill(); x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(560, 210); x.quadraticCurveTo(600, 330, 460, 400); x.stroke(); }
+paintPerson(x, W * .435, H * .96, 300, looks[0], .03); paintPerson(x, W * .565, H * .96, 318, looks[1], -.03);
+  if (rain) { x.fillStyle = '#ffd76a'; x.beginPath(); x.arc(W / 2, H * .4, 170, Math.PI, 0); x.fill(); x.fillStyle = '#fff1ea'; x.fillRect(W / 2 - 3, H * .39, 6, 190); }
 }

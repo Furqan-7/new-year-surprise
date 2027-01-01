@@ -67,3 +67,4 @@ input,textarea,select{font:400 16px/1.4 Figtree,system-ui,sans-serif;color:var(-
 #finale h2{font-size:clamp(38px,7vw,68px)}#finale p{font-size:18px;max-width:34em}#finale button{text-shadow:none}
 @media(max-height:520px){#emotes{display:flex;bottom:70px}#say{top:60px}#foot{gap:4px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+input[type=color]{padding:5px;cursor:pointer}#edit h3{margin:24px 0 0;font-size:18px}
