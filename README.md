@@ -2,7 +2,7 @@
 
 A 3D year-in-review gift. A couple and their cat explore a stone plaza floating above the clouds, with a tall clock tower in the middle and twelve month gates around it. Each gate opens a small moment the two of you share, and keeps a photo of it. When all twelve are done: a letter, a midnight countdown under the clock, and fireworks.
 
-The world, games, writing and music (synthesised in `sound.js`) are original. The lifelike couple is built from MakeHuman's public domain (CC0) models, reshaped for this page; the pleated skirt, long coat, scarf and all movement were made for it. The cat and the optional storybook couple are original, built in code in `cute.js`. The only library is three.js. Licences are in `vendor/`.
+The world, games, writing and music are original. The song, `music/song.mp3`, is an instrumental love theme in the style of a Hindi film song, composed for this page and rendered by `tools/song.py`; no recording or existing tune is used in it. The lifelike couple is built from MakeHuman's public domain (CC0) models, reshaped for this page; the pleated skirt, long coat, scarf and all movement were made for it. The cat and the optional storybook couple are original, built in code in `cute.js`. The only library is three.js. Licences are in `vendor/`.
 
 ## Run it
 
@@ -10,7 +10,7 @@ Open `index.html` in a browser. There is no build step. To host it, serve this f
 
 ## Make it yours
 
-Edit `memories.js`: names, year, the style (`lifelike` or `storybook`), how you both look (body, hair, skin, clothes), twelve titles and captions, the five firefly notes, and the letter. Put pictures in `photos/` and set `photo: "photos/jan.jpg"`. A month with no photo uses the one taken in the moment itself.
+Edit `memories.js`: names, year, `song` (put your own audio file in `music/` and name it there), the style (`lifelike` or `storybook`), how you both look (body, hair, skin, clothes), twelve titles and captions, the five firefly notes, and the letter. Put pictures in `photos/` and set `photo: "photos/jan.jpg"`. A month with no photo uses the one taken in the moment itself.
 
 "Make it yours" on the title screen previews changes in your own browser. **Copy memories.js** gives you the finished file, photos included, to paste over the original.
 
@@ -41,4 +41,4 @@ Also: two players on one keyboard, photo view, sound switch, and progress kept i
 
 ## Files
 
-`world.js` scenery, `cute.js` the storybook couple and the cat, `people.js` all movement and the lifelike couple, `people/` the lifelike shapes and textures (about 6 MB, generated, not downloaded if the storybook style is chosen), `games.js` the twelve moments, `main.js` the story and controls, `sound.js` music and effects, `style.css` the panels.
+`world.js` scenery, `cute.js` the storybook couple and the cat, `people.js` all movement and the lifelike couple, `people/` the lifelike shapes and textures (about 6 MB, generated, not downloaded if the storybook style is chosen), `games.js` the twelve moments, `main.js` the story and controls, `sound.js` plays the song and makes the effects, `style.css` the panels.

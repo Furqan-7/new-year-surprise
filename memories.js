@@ -3,9 +3,11 @@
 // A month with no photo keeps the picture taken of the two of you when you play it.
 window.MEMORIES = {
   v: 3,
-  you: "Wren",          // the person you are giving this to
-  partner: "Juniper",   // you
+  you: "Rida",          // the person you are giving this to
+  partner: "Zaid",      // you
   year: 2026,           // the year you are looking back on
+  // The song. To use your own, put an audio file in music/ and name it here.
+  song: "music/song.mp3",
   // style: lifelike (real proportions, a 6 MB download) or storybook (big heads, round faces).
   // body: woman or man. hairStyle: long, bob, short, bun or curly.
   // outfit: skirt, shirt, coat, jacket or jumper.
@@ -37,8 +39,8 @@ window.MEMORIES = {
     { title: "Trimming the tree",   text: "It leans a little to the left. So do we, by the end of December.", photo: "" }
   ],
   letter: {
-    greeting: "Dear Wren,",
+    greeting: "Dear Rida,",
     body: "That was our year. Twelve small afternoons, and you were the best part of every one.\n\nNone of it was grand. It was pancakes and puddles, and you giggling behind a pumpkin.\n\nThe clock is almost at midnight. I wanted us to hear it together.",
-    signoff: "Always, Juniper"
+    signoff: "Always, Zaid"
   }
 };

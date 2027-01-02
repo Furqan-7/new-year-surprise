@@ -3,8 +3,13 @@
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('twelve-lamps-' + k)); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem('twelve-lamps-' + k) : localStorage.setItem('twelve-lamps-' + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const copy = o => JSON.parse(JSON.stringify(o));
-let M = upgrade(store.get('memories')) || copy(window.MEMORIES);
+let M = renamed(upgrade(store.get('memories'))) || copy(window.MEMORIES);
 // Edits saved with an earlier version keep their names, letter, photos and any words that were changed.
+// The example names changed; words saved while they were still in place follow along.
+function renamed(o) {
+  if (!o) return o; const N = window.MEMORIES, L = o.letter || {}; if (o.you === 'Wren') o.you = N.you; if (o.partner === 'Juniper') o.partner = N.partner;
+  if (L.greeting === 'Dear Wren,') L.greeting = N.letter.greeting; if (L.signoff === 'Always, Juniper') L.signoff = N.letter.signoff; return o;
+}
 function upgrade(o) {
   if (!o) return null; if (o.v === 3) return o; const N = copy(window.MEMORIES), old = o.v === 2, was = old ? ['The first bell', 'Little notes', 'The first warm days', 'The balloon ride', 'The long weekend', 'Rainy days', 'A wish to fly', 'Our dance', 'Late talks', 'The time capsule', 'Festival lights', 'The toast'] : ['The first cold walk', 'Soup for two', 'The kite that got away', 'One umbrella', 'Balcony garden', 'The slow boat', 'Salt in everything', 'On the roof', 'Our song, badly', 'Lost in the fog', 'Blankets', 'Home early'], words = ['We missed th', 'You found th', 'Coats off by', 'You said you', 'No plans, on', 'The umbrella', 'We each sent', 'No music, no', 'We only sat ', 'One letter e', 'We got lost ', 'To burnt din'];
   for (const k of ['you', 'partner', 'year']) if (o[k] !== undefined) N[k] = o[k]; if (old) { for (const k of ['style', 'looks', 'notes']) if (o[k]) N[k] = o[k]; } else for (const k of ['you', 'partner']) { const l = o.looks?.[k], d = { you: '#a32e45', partner: '#2f5f5a' }[k]; if (l) N.looks[k] = l.clothes === d ? { ...l, outfit: N.looks[k].outfit, clothes: N.looks[k].clothes } : l; }
