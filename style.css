@@ -76,3 +76,6 @@ input,textarea,select{font:400 16px/1.4 Figtree,system-ui,sans-serif;color:var(-
 input[type=color]{padding:5px;cursor:pointer}#edit h3{margin:24px 0 0;font-size:18px}
 
 button:disabled { opacity: .7; cursor: progress; }
+
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}#flash.on{animation:flash .7s ease-out}@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+#card .row{margin-top:18px}#card .row .main{margin-top:0;flex:1}

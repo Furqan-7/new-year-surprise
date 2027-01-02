@@ -6,10 +6,10 @@ const copy = o => JSON.parse(JSON.stringify(o));
 let M = upgrade(store.get('memories')) || copy(window.MEMORIES);
 // Edits saved with an earlier version keep their names, letter, photos and any words that were changed.
 function upgrade(o) {
-  if (!o) return null; if (o.v === 2) return o; const N = copy(window.MEMORIES), was = ['The first cold walk', 'Soup for two', 'The kite that got away', 'One umbrella', 'Balcony garden', 'The slow boat', 'Salt in everything', 'On the roof', 'Our song, badly', 'Lost in the fog', 'Blankets', 'Home early'];
-  for (const k of ['you', 'partner', 'year']) if (o[k] !== undefined) N[k] = o[k]; for (const k of ['you', 'partner']) { const l = o.looks?.[k], d = { you: '#a32e45', partner: '#2f5f5a' }[k]; if (l) N.looks[k] = l.clothes === d ? { ...l, outfit: N.looks[k].outfit, clothes: N.looks[k].clothes } : l; }
-  if (o.letter?.body && !o.letter.body.startsWith('That was our year. Twelve lamps')) N.letter = o.letter; else if (o.letter) { N.letter.greeting = o.letter.greeting; N.letter.signoff = o.letter.signoff; }
-  o.months?.forEach((m, i) => { if (m.title !== was[i]) N.months[i] = m; else if (m.photo) N.months[i].photo = m.photo; }); return N;
+  if (!o) return null; if (o.v === 3) return o; const N = copy(window.MEMORIES), old = o.v === 2, was = old ? ['The first bell', 'Little notes', 'The first warm days', 'The balloon ride', 'The long weekend', 'Rainy days', 'A wish to fly', 'Our dance', 'Late talks', 'The time capsule', 'Festival lights', 'The toast'] : ['The first cold walk', 'Soup for two', 'The kite that got away', 'One umbrella', 'Balcony garden', 'The slow boat', 'Salt in everything', 'On the roof', 'Our song, badly', 'Lost in the fog', 'Blankets', 'Home early'], words = ['We missed th', 'You found th', 'Coats off by', 'You said you', 'No plans, on', 'The umbrella', 'We each sent', 'No music, no', 'We only sat ', 'One letter e', 'We got lost ', 'To burnt din'];
+  for (const k of ['you', 'partner', 'year']) if (o[k] !== undefined) N[k] = o[k]; if (old) { for (const k of ['style', 'looks', 'notes']) if (o[k]) N[k] = o[k]; } else for (const k of ['you', 'partner']) { const l = o.looks?.[k], d = { you: '#a32e45', partner: '#2f5f5a' }[k]; if (l) N.looks[k] = l.clothes === d ? { ...l, outfit: N.looks[k].outfit, clothes: N.looks[k].clothes } : l; }
+  if (o.letter?.body && !o.letter.body.startsWith('That was our year. Twelve')) N.letter = o.letter; else if (o.letter) { N.letter.greeting = o.letter.greeting; N.letter.signoff = o.letter.signoff; }
+  o.months?.forEach((m, i) => { if (m.title !== was[i]) N.months[i] = m; else { if (m.photo) N.months[i].photo = m.photo; if (old && m.text && !m.text.startsWith(words[i])) N.months[i].text = m.text; } }); return N;
 }
 let done = Array(12).fill(false), lit = 0, finished = false, mode = 'title', two = false;   // mode: title, walk, game, story. lit counts the months done
 const you = person(lookOf(M, 'you')), pal = person(lookOf(M, 'partner'));
@@ -22,8 +22,9 @@ let goal = null, route = null, yaw = 0, pitch = 0, drag = null, dragged = 0, ste
 const MIDNIGHT = ['#120a38', '#8a3484', '#24134f', '#e3bfe6'].map(c => new T.Color(c));
 
 /* ---------- progress ---------- */
-const save = () => store.set('progress', { done, finished });
+const save = () => store.set('progress3', { done, finished });
 window.claude?.hot?.snapshot?.(() => ({ done, finished, walking: mode === 'walk' }));
+let shots = store.get('photos') || []; const photoOf = i => M.months[i].photo || shots[i] || '';
 const count = () => lit = done.filter(Boolean).length;
 function setDone(list, instant) { done = Array.from({ length: 12 }, (_, i) => !!list[i]); count(); LAMPS.forEach((l, i) => { l.goal = done[i] ? 1 : 0; if (instant) l.on = l.goal; hang(i); }); if (instant) clock = lit, prog = lit / 4; save(); drawList(); }
 const setLit = (n, instant) => setDone(Array.from({ length: 12 }, (_, i) => i < n), instant);
@@ -32,7 +33,7 @@ function hang(i) {
   const l = LAMPS[i], m = M.months[i], c = document.createElement('canvas'); c.width = 480; c.height = 385; const x = c.getContext('2d'), put = () => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; l.pic.map?.dispose(); l.pic.map = t; l.pic.needsUpdate = true; };
   if (!done[i]) { const col = tmpC.set(LAMP_COLORS[i]).lerp(new T.Color(0x3a1450), .62).getStyle(), g = x.createLinearGradient(0, 0, 0, 385); g.addColorStop(0, '#3a1747'); g.addColorStop(1, col); x.fillStyle = g; x.fillRect(0, 0, 480, 385); x.strokeStyle = '#ffdcae'; x.lineWidth = 5; x.strokeRect(18, 18, 444, 349); x.fillStyle = '#ffe9d2'; x.textAlign = 'center'; x.font = `400 ${MONTHS[i].length > 7 ? 74 : 88}px Caprasimo, Georgia, serif`; x.fillText(MONTHS[i], 240, 170); x.font = '600 32px Figtree, system-ui, sans-serif'; let a = m.title || ''; while (a && x.measureText(a).width > 410) a = a.slice(0, -1); x.fillText(a === m.title ? a : a + '…', 240, 228); x.fillStyle = '#ff8a70'; x.beginPath(); x.moveTo(240, 334); x.bezierCurveTo(180, 290, 210, 254, 240, 282); x.bezierCurveTo(270, 254, 300, 290, 240, 334); x.fill(); return put(); }
   const scene2 = () => { const b = document.createElement('canvas'); b.width = 720; b.height = 540; paintMemory(b, i, [lookOf(M, 'you'), lookOf(M, 'partner')]); x.drawImage(b, 0, 0, 480, 385); put(); if (waiting()) Promise.all(loading).then(() => done[i] && hang(i)); };
-  if (!m.photo) return scene2(); const im = new Image(); im.onload = () => { const k = Math.max(480 / im.width, 385 / im.height); x.drawImage(im, 240 - im.width * k / 2, 192 - im.height * k / 2, im.width * k, im.height * k); try { put(); } catch { scene2(); } }; im.onerror = scene2; im.src = m.photo;
+  const src = photoOf(i); if (!src) return scene2(); const im = new Image(); im.onload = () => { const k = Math.max(480 / im.width, 385 / im.height); x.drawImage(im, 240 - im.width * k / 2, 192 - im.height * k / 2, im.width * k, im.height * k); try { put(); } catch { scene2(); } }; im.onerror = scene2; im.src = src;
 }
 function drawList() {
   $('months').querySelector('b').textContent = `${lit} of 12`; $('bar').style.width = lit / .12 + '%';
@@ -51,7 +52,7 @@ function enter(m) { if (mode === 'title') you.yaw = pal.yaw = yaw; mode = m; $('
 function nearest() {
   const p = you.g.position; if (mode !== 'walk') return null; let b = null, bd = 4.7; LAMPS.forEach(l => { const d = Math.hypot(l.w.x - p.x, l.w.z - p.z); if (d < bd) bd = d, b = l; });
   for (const k in SPOTS) if (p.distanceTo(SPOTS[k].pos) < 2.3) return { text: SPOTS[k].name, run: () => k === 'wish' ? openWish() : k === 'confetti' ? cannon() : startPastime(k) };
-  if (done[3] && p.distanceTo(JETTY) < 2.4) return { text: 'Ride the balloon again', run: () => takeOff() };
+  if (p.distanceTo(JETTY) < 2.4) return { text: 'Ride the balloon', run: () => takeOff() };
   if (b) return done[b.i] ? { text: `See ${MONTHS[b.i]} again`, run: () => openCard(b.i, true) } : { text: `${MONTHS[b.i]}: ${GAMES[b.i].name}`, run: () => startGame(b.i) };
   if (lit === 12 && !finished && Math.hypot(p.x, p.z) < 9) return { text: 'Open the letter', run: openLetter };
   return null;
@@ -95,9 +96,9 @@ function walk(dt) {
     const ux = Math.cos(you.yaw) * .95, uz = Math.sin(you.yaw) * .95, lean = (q.x - p.x) * -ux + (q.z - p.z) * uz; if (Math.abs(lean) > .25) pal.side = Math.sign(lean); const sd = pal.side || 1; let tx = p.x - ux * sd, tz = p.z + uz * sd, beside = true; if (!canStand(tx, tz, lit)) { beside = false; tx = p.x - Math.sin(you.yaw) * 1.1; tz = p.z - Math.cos(you.yaw) * 1.1; }
     const d = Math.hypot(tx - q.x, tz - q.z), face = (a, k) => pal.yaw += Math.atan2(Math.sin(a - pal.yaw), Math.cos(a - pal.yaw)) * Math.min(1, dt * k);
     if (q.distanceTo(p) > 9) q.copy(p).add(V3(.8, 0, .8));
-    else if (beside && d < .55 && (you.speed || d < .3) && !(pal.moodT > 0 && pal.mood === 'kiss')) { const k = Math.min(1, dt * 9); q.x += (tx - q.x) * k; q.z += (tz - q.z) * k; pal.speed = pal.go = you.speed; pal.dir = you.yaw; face(you.yaw, 9); }
+    else if (beside && d < .55 && (you.speed || d < .3)) { const k = Math.min(1, dt * 9); q.x += (tx - q.x) * k; q.z += (tz - q.z) * k; pal.speed = pal.go = you.speed; pal.dir = you.yaw; face(you.yaw, 9); }
     else if (d > (pal.speed ? .12 : .32)) { if (!move(pal, tx - q.x, tz - q.z, dt, Math.max(you.speed, WALK * .6) * (d > 1.5 ? 1.6 : d > .6 ? 1.3 : 1.1)) && q.distanceTo(p) > 1.5) move(pal, p.x - q.x, p.z - q.z, dt, Math.max(you.speed, WALK) * 1.5); }
-    else { pal.speed = pal.go = 0; face(pal.moodT > 0 && pal.mood === 'kiss' ? Math.atan2(p.x - q.x, p.z - q.z) : you.yaw, pal.mood === 'kiss' ? 8 : 4); }
+    else { pal.speed = pal.go = 0; face(you.yaw, 4); }
   }
   action = nearest(); $('act').hidden = !action; if (action && $('actText').textContent !== action.text) $('actText').textContent = action.text;
   let gt = lit < 12 ? 'Walk me to the next month' : finished ? 'Show me something to do' : 'Walk me to the tower'; const far = route && !hurry && route.length + Math.hypot((goal || p).x - p.x, (goal || p).z - p.z) / 3 > 2; if (far) gt = 'Run there'; $('guide').hidden = !far && (!!action || !!route); if ($('guide').textContent !== gt) $('guide').textContent = gt; minimap(dt);
@@ -112,13 +113,19 @@ function catWalk(dt) {
 }
 const gapForHug = () => you.look?.style === 'lifelike' && you.skeleton ? .5 : .8;
 function hugging(dt) {
-  if (hug <= 0) return; hug -= dt; const p = you.g.position, q = pal.g.position, a = hugging.a, g = gapForHug(), k = Math.min(1, dt * 8), on = ease(2.9, 2.4, hug) * ease(0, .5, hug); q.x += (p.x + Math.sin(a) * g - q.x) * k; q.z += (p.z + Math.cos(a) * g - q.z) * k;
+  if (hug <= 0) return; if (hugging.five) return highFive(dt); hug -= dt; const p = you.g.position, q = pal.g.position, a = hugging.a, g = gapForHug(), k = Math.min(1, dt * 8), on = ease(2.9, 2.4, hug) * ease(0, .5, hug); q.x += (p.x + Math.sin(a) * g - q.x) * k; q.z += (p.z + Math.cos(a) * g - q.z) * k;
   for (const [c, to, other] of [[you, a, pal], [pal, a + Math.PI, you]]) { c.speed = 0; c.yaw += Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)) * k; c.bones.head.rotation.z = (c === you ? .16 : .16) * on; c.g.updateWorldMatrix(true, true); other.g.updateWorldMatrix(true, true); const m = other.bones.chest.getWorldPosition(V3()); for (const [s, e] of [['L', 1], ['R', -1]]) reach(c, s, V3(m.x + Math.sin(to) * .12 + Math.cos(to) * e * .15, m.y + (c === you ? .08 : -.02), m.z + Math.cos(to) * .12 - Math.sin(to) * e * .15), on); }
   if (hug < 2.3 && (hugging.h = (hugging.h || 0) - dt) < 0) { hugging.h = .28; heart(V3((p.x + q.x) / 2 + Math.random() * .6 - .3, 1.95, (p.z + q.z) / 2), V3(Math.random() * .5 - .25, .75, 0)); }
 }
+// Both hands up, and clap.
+function highFive(dt) {
+  const was = hug; hug -= dt; const p = you.g.position, q = pal.g.position, a = hugging.a, g = gapForHug() + .28, k = Math.min(1, dt * 9), on = ease(1.45, 1, hug) * ease(0, .4, hug), clap = ease(1, .82, hug); q.x += (p.x + Math.sin(a) * g - q.x) * k; q.z += (p.z + Math.cos(a) * g - q.z) * k; const y = gapForHug() < .6 ? 1.84 : 1.2, m = V3((p.x + q.x) / 2, y, (p.z + q.z) / 2);
+  for (const [c, to] of [[you, a], [pal, a + Math.PI]]) { c.speed = 0; c.yaw += Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)) * k; c.g.updateWorldMatrix(true, true); for (const [s, e] of [['L', 1], ['R', -1]]) reach(c, s, V3(m.x - Math.sin(to) * (.05 + .16 * (1 - clap)) + Math.cos(to) * e * .16, y, m.z - Math.cos(to) * (.05 + .16 * (1 - clap)) - Math.sin(to) * e * .16), on); }
+  if (was > .84 && hug <= .84) { burst(m, 0xffdf90, 22, 2.4, 3, .6); Sound.noise(.08, .3, 2600); Sound.good(); }
+}
 // Up over the clouds and once around the tower, with every lamp you lit burning below.
 function takeOff(then) { enter('story'); ride = { t: 0, pop: 0, then }; for (const c of [you, pal]) { c.speed = 0; c.mood = ''; c.moodT = 0; } cat.speed = 0; hug = 0; $('land').hidden = false; Sound.light(); }
-function touchDown() { const then = ride.then; ride = null; shot = null; $('land').hidden = true; for (const c of [you, pal, cat]) c.lift = 0; BALLOON.g.position.copy(BALLOON.home); BALLOON.g.rotation.set(0, 0, 0); place(15, gateAngle(3) + TAU / 24); you.yaw = pal.yaw = yaw = gateAngle(3) + TAU / 24; cameraWork.cut = true; enter('walk'); if (then) then(); else say('Back on the plaza. That was the whole year, from above.'); }
+function touchDown() { const then = ride.then; ride = null; shot = null; $('land').hidden = true; for (const c of [you, pal, cat]) c.lift = 0; BALLOON.g.position.copy(BALLOON.home); BALLOON.g.rotation.set(0, 0, 0); place(15, gateAngle(3) + TAU / 24); you.yaw = pal.yaw = yaw = gateAngle(3) + TAU / 24; cameraWork.cut = true; enter('walk'); if (then) then(); else say('Back on the plaza. Lovely view, lovelier company.'); }
 function cannon() { const s = SPOTS.confetti; for (const x of [-.9, .9]) { const q = s.g.localToWorld(V3(x, 1.8, -.6)); confetti(q.clone().add(V3(0, 1.5, 0)), 120, 1.5); burst(q, 0xffe0a0, 24, 5, 3, .6); } Sound.boom(); Sound.good(); cat.joy = 1.6; for (const c of [you, pal]) { c.mood = 'hop'; c.moodT = 1.7; } }
 const LONG = 34; $('land').onclick = () => { if (ride) ride.t = Math.max(ride.t, LONG - 3.2); };
 function balloon(dt) {
@@ -126,31 +133,45 @@ function balloon(dt) {
   if (!ride) { g.position.set(h.x, h.y + Math.sin(time * .9) * .08, h.z); g.rotation.z = Math.sin(time * .7) * .015; return; }
   const was = g.position.clone(), t = ride.t += dt, go = ease(3, 31, t), out = ease(2, 8, t) * (1 - ease(27, 32, t)), up = ease(1, 9, t) * (1 - ease(26, LONG, t)), th = Math.atan2(h.x, h.z) + go * TAU, rr = Math.hypot(h.x, h.z) + out * 7; g.position.copy(spot(th, rr, h.y + up * 13 + Math.sin(time * .9) * .15)); if (!CALM) { camera.position.add(was.subVectors(g.position, was)); look.add(was); } g.rotation.set(Math.sin(time * .6) * .02, 0, Math.sin(time * .8) * .025);
   const seat = (c, x, z, yaw, low = 0) => { c.g.position.set(g.position.x + x, 0, g.position.z + z); c.lift = g.position.y + .1 - low; c.yaw = yaw; c.speed = 0; }, a = th + .42 + Math.sin(t * .2) * .12, ca = Math.cos(a), sa = Math.sin(a), lk = you.look.style === 'lifelike' ? .3 : .45; seat(you, -lk * ca, lk * sa, a - .12); seat(pal, lk * ca, -lk * sa, a + .12); seat(cat, sa * .62, ca * .62, a, -.42);
-  for (const [at, c, m] of [[3, you, 'wave'], [3.5, pal, 'wave'], [11, pal, 'kiss'], [16, you, 'throw'], [16.3, pal, 'throw'], [24, you, 'wave'], [24.4, pal, 'wave']]) if (t - dt < at && t >= at) { c.mood = m; c.moodT = 1.7; if (m === 'throw') ride.pop = .55; if (m === 'kiss') blow(pal, 1.2); }
+  for (const [at, c, m] of [[3, you, 'wave'], [3.5, pal, 'wave'], [16, you, 'throw'], [16.3, pal, 'throw'], [24, you, 'wave'], [24.4, pal, 'wave']]) if (t - dt < at && t >= at) { c.mood = m; c.moodT = 1.7; if (m === 'throw') ride.pop = .55; }
   if (ride.pop > 0 && (ride.pop -= dt) <= 0) { confetti(g.position.clone().add(V3(0, 1.8, 0)), 130, 2.5); Sound.good(); }
   const close = ease(6, 9, t) * (1 - ease(19, 22, t)), D = 15 - 8.6 * close + (camera.aspect < 1 ? 5 - 2 * close : 0); shot = { pos: g.position.clone().add(V3(Math.sin(a) * D, 3.4 + 5.5 * (1 - close) * ease(1, 6, t), Math.cos(a) * D)), at: g.position.clone().add(V3(0, 2.6 - 1.3 * close, 0)), k: 3 };
   if (t >= LONG) touchDown();
 }
-const blow = (c, wait = .75) => { c.kiss = wait; };
-function kisses(dt) { for (const c of [you, pal]) if (c.kiss > 0 && (c.kiss -= dt) <= 0) for (let i = 0; i < 5; i++) heart(c.bones.head.getWorldPosition(V3()).add(V3(Math.sin(c.yaw) * .6, .3 + i * .05, Math.cos(c.yaw) * .6)), V3(Math.sin(c.yaw) * (.9 + i * .15) + Math.random() * .3, .5 + Math.random() * .5, Math.cos(c.yaw) * (.9 + i * .15)), .2 + .03 * i); }
 
 const plane = new T.Plane(), ray = new T.Raycaster(), hit = V3(), reticle = mesh(scene, 'ring', glowMat(0xffffff), 0, -50, 0, .22, .22, .22, false);
 function openStage(center, a, def, n, done) {
-  const g = new T.Group(), root = new T.Group(); root.position.copy(center); root.rotation.y = a + Math.PI; root.add(g); g.position.set(0, 0, .5); scene.add(root);
-  const s = stage = { root, g, n, got: 0, left: n, done, over: 0, p: { x: 0, y: 1.5 }, notes: M.notes || window.MEMORIES.notes, couple: [you, pal], held: false, auto: false, cool: 0, pips: n,
+  const g = new T.Group(), root = new T.Group(), real = you.look.style === 'lifelike'; root.position.copy(center); root.rotation.y = a + Math.PI; root.add(g); g.position.set(0, 0, .5); scene.add(root);
+  const s = stage = { root, g, n, def, got: 0, left: n, done, over: 0, fin: 0, p: { x: 0, y: 1.5 }, notes: M.notes || window.MEMORIES.notes, you, pal, cat, k: real ? 1 : .62, gap: real ? .5 : .92, held: false, auto: false, cool: 0,
     mesh: (G, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, parent) => mesh(parent || g, G, m, x, y, z, sx, sy, sz),
     group() { const q = new T.Group(); g.add(q); return q; },
     burst(x, y, c, k = 12, sp = 2.4, gr = 4, z = 0) { root.updateMatrixWorld(); burst(g.localToWorld(V3(x, y, z)), c, k, sp, gr, .8); },
+    // where a person stands, which way they face (0 is towards you), what their body does, and what their hands hold
+    put(c, x, z, turn = 0) { const q = g.localToWorld(V3(x, 0, z)); c.g.position.x = q.x; c.g.position.z = q.z; const to = root.rotation.y + turn; if (c.set !== s) { c.set = s; c.yaw = to; c.speed = 0; } else c.yaw += Math.atan2(Math.sin(to - c.yaw), Math.cos(to - c.yaw)) * .16; },
+    act(c, pose) { if (!real && pose.outL + pose.outR > 200 || !real && (pose.outL || pose.outR) > 120) { pose = { ...pose }; for (const k of ['outL', 'outR']) if (pose[k] > 112) pose[k] = 112; } c.act = pose; }, touch(c, side, x, y, z) { c.touch.push([side, g.localToWorld(V3(x, y, z))]); },
+    // is the pointer over this thing, and where on the flat plane would you point to reach it?
+    hits(o, r, up = 0) { const w = o.getWorldPosition(V3()); w.y += up; const e = g.localToWorld(V3(s.p.x, s.p.y, 0)).sub(camera.position).normalize(); return w.sub(camera.position).cross(e).length() < r; },
+    at(o, up = 0) { const w = o.getWorldPosition(V3()); w.y += up; const e = new T.Ray(camera.position, w.sub(camera.position).normalize()), q = e.intersectPlane(plane, V3()); if (!q) return { x: 0, y: 0 }; g.worldToLocal(q); return { x: q.x, y: q.y }; },
+    snap: from => snapshot(s, from), flash,
     hint: t => $('brief').querySelector('p').textContent = t,
-    point(quiet) { if (!this.left) return; this.got++; this.left--; if (!quiet) Sound.good(); [...$('pips').children].forEach((e, i) => e.className = i < this.got ? 'on' : ''); if (!this.left) this.over = def.rest || .9; } };
+    point(quiet) { if (!this.left) return; this.got++; this.left--; if (!quiet) Sound.good(); [...$('pips').children].forEach((e, i) => e.className = i < this.got ? 'on' : ''); if (!this.left) this.over = (def.rest || 1.9) + 2.1; } };
   root.updateMatrixWorld(true); plane.setFromNormalAndCoplanarPoint(V3(0, 0, 1).applyAxisAngle(V3(0, 1, 0), root.rotation.y), g.localToWorld(V3()));
   $('brief').querySelector('h2').textContent = def.name; s.hint(def.how); $('pips').replaceChildren(...Array.from({ length: n || 0 }, () => document.createElement('i')));
-  for (const [c, x] of def.dance ? [[you, -.48], [pal, .48]] : [[you, -3.1], [pal, 3.1]]) { c.g.position.copy(root.localToWorld(V3(x, 0, 1.3))); c.yaw = a + Math.PI + (x < 0 ? 1 : -1) * (def.dance ? .45 : 1.2); c.speed = 0; } cat.g.position.copy(root.localToWorld(V3(3.9, 0, 2))); cat.yaw = a + Math.PI - .5;
-  const D = Math.max(10.5, 3.9 / (Math.tan(Math.PI / 8) * camera.aspect)); shot = { pos: root.localToWorld(V3(0, 3.4 + D * .05, D)), at: root.localToWorld(V3(0, 2.75, 0)) };
-  LAMPS.forEach(l => l.sign.visible = Math.hypot(l.w.x - center.x, l.w.z - center.z) > 7); s.play = def.make(s); enter('game'); $('leave').textContent = n ? 'Step away' : 'Done'; return s;
+  for (const c of [you, pal]) { rest(c); c.mood = ''; c.moodT = 0; c.touch = []; } rest(cat); hug = 0;
+  for (const [c, x] of [[you, -3.1], [pal, 3.1], [cat, 2.1]]) { s.put(c, x, c === cat ? 1 : .8, x < 0 ? 1.2 : -1.2); c.set = null; }
+  const [vx, vy, vd, ay] = def.view || (n ? [0, 2.4, 8, 1.55] : [0, 3.9, 10.5, 2.75]), wide = n ? 2.4 : 3.9, D = Math.max(vd * (n ? .86 : 1), wide / (Math.tan(Math.PI / 8) * camera.aspect)); shot = { pos: g.localToWorld(V3(vx * D / vd, vy + (D - vd) * .12, D)), at: g.localToWorld(V3(0, ay, 0)) };
+  LAMPS.forEach(l => l.sign.visible = Math.hypot(l.w.x - center.x, l.w.z - center.z) > 7); s.play = def.make(s); enter('game'); $('leave').textContent = n ? 'Step away' : 'Done'; $('playfoot').hidden = false; return s;
 }
-function closeStage() { if (!stage) return; scene.remove(stage.root); stage.root.traverse(o => { if (o.isSprite) o.material.dispose(); }); stage = null; shot = null; reticle.position.y = -50; LAMPS.forEach(l => l.sign.visible = true); }
-function startGame(i) { if (GAMES[i].ride) return takeOff(() => complete(i)); openStage(spot(gateAngle(i), 15.4), gateAngle(i), GAMES[i], GAMES[i].n, () => { closeStage(); complete(i); }); }
+// Back to plain standing: no pose, no seat, empty hands.
+const rest = c => { c.act = c.seat = c.gaze = c.nod = undefined; c.lift = 0; c.speed = 0; c.touch = null; c.set = null; };
+function flash() { if (!CALM) { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); } Sound.noise(.05, .25, 5000); Sound.noise(.06, .2, 3000, .09); }
+// A real photograph of the moment, taken from just in front of it.
+function snapshot(s, from) {
+  const [x, y, d, ay] = from || s.def.photo || [0, 1.6, 5.2, 1.15], lens = new T.PerspectiveCamera(32, 4 / 3, .1, 600), W = innerWidth, H = innerHeight, w = Math.min(W, H * 4 / 3), h = w * .75, was = reticle.visible; lens.position.copy(s.g.localToWorld(V3(x, y, d))); lens.lookAt(s.g.localToWorld(V3(0, ay, 0)));
+  reticle.visible = false; renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true); renderer.render(scene, lens); const c = document.createElement('canvas'), k = canvas.width / W; c.width = 720; c.height = 540; c.getContext('2d').drawImage(canvas, 0, canvas.height - h * k, w * k, h * k, 0, 0, 720, 540); renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); reticle.visible = was; return c;
+}
+function closeStage() { if (!stage) return; scene.remove(stage.root); stage.root.traverse(o => { if (o.isSprite) o.material.dispose(); }); stage = null; shot = null; reticle.position.y = -50; LAMPS.forEach(l => l.sign.visible = true); for (const c of [you, pal, cat]) rest(c); }
+function startGame(i) { const q = stage; if (q) closeStage(); openStage(spot(gateAngle(i), 15.4), gateAngle(i), GAMES[i], GAMES[i].n, () => { if (stage.photo) { shots[i] = stage.photo; store.set('photos', shots); } closeStage(); complete(i); }); }
 function complete(i) {
   done[i] = true; setDone(done); Sound.light(); const w = LAMPS[i]; place(14.6, w.a); you.yaw = pal.yaw = w.a + Math.PI; yaw = w.a; you.mood = pal.mood = 'hop'; you.moodT = pal.moodT = 1.6; cat.joy = 1.6; confetti(w.w.clone().setY(5), 90, 3);
   enter('story'); const q = spot(w.a + .1, 7.5, 2.6); shot = { pos: q, at: w.w.clone().setY(3.3) }; for (const f of [0, .4]) setTimeout(() => burst(w.w.clone().setY(6.3), LAMP_COLORS[i], 70, 5, 2, 1.6), f * 1000); setTimeout(() => openCard(i), CALM ? 300 : 1900);
@@ -161,9 +182,13 @@ function updateGame(dt) {
   s.p.x = clamp(s.p.x + (on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA')) * dt * 4.5, -3.3, 3.3); s.p.y = clamp(s.p.y + (on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS')) * dt * 4.5, .2, 5.3);
   if (on('ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD')) s.reticle = true;
   if (s.auto && !s.over) { const a = s.play.aim(); s.cool -= dt; if (a) { const k = Math.min(1, dt * 9); s.p.x += (a.x - s.p.x) * k; s.p.y += (a.y - s.p.y) * k; s.reticle = true; if (a.hold !== undefined && a.hold !== s.held) a.hold ? press() : release(); if (a.press && s.cool < 0 && Math.hypot(a.x - s.p.x, a.y - s.p.y) < .25) { s.cool = .3; press(); release(); } } }
-  if (stage !== s) return; s.play.update?.(dt, time);
+  if (stage !== s) return; you.touch = []; pal.touch = []; s.play.update?.(dt, time);
   if (s.reticle) { s.g.localToWorld(reticle.position.set(s.p.x, s.p.y, .7)); reticle.rotation.y = s.root.rotation.y; }
-  if (s.over && (s.over -= dt) <= 0) s.done();
+  if (!s.over) return; const was = s.over; s.over -= dt; s.reticle = false; reticle.position.y = -50;   // the last touch, then everyone poses for the photo
+  if (!s.fin) { s.fin = .001; release(); s.play.finale?.(); $('playfoot').hidden = true; if (!s.play.picture) confetti(s.g.localToWorld(V3(0, 3, -3)), 70, 2); } else s.fin += dt;
+  if (s.over < 2.3 && was >= 2.3) { const [x, y, d, ay] = s.def.photo || [0, 1.6, 5.2, 1.15], D = Math.max(d, 1.5 / (Math.tan(Math.PI / 8) * camera.aspect)); shot = { pos: s.g.localToWorld(V3(x * D / d, y, D)), at: s.g.localToWorld(V3(0, ay, 0)), k: 3.4 }; }
+  if (s.over < .75 && was >= .75) { s.photo = (s.play.picture ? s.play.picture() : snapshot(s)).toDataURL('image/jpeg', .84); flash(); }
+  if (s.over <= 0) s.done();
 }
 function press() { if (!stage || stage.over || stage.held) return; stage.held = true; stage.play.down?.(stage.p.x, stage.p.y); }
 function release() { if (!stage?.held) return; stage.held = false; if (!stage.over) stage.play.up?.(); }
@@ -173,8 +198,8 @@ function leave() { const q = stage.root.position, a = Math.atan2(q.x, q.z); clos
 let cardBack = false;
 function openCard(i, again) {
   cardBack = again; const c = $('card'), m = M.months[i], cv = c.querySelector('canvas'), im = c.querySelector('img'), fallback = () => { im.hidden = true; cv.hidden = false; const go = () => paintMemory(cv, i, [lookOf(M, 'you'), lookOf(M, 'partner')]); go(); if (waiting()) Promise.all(loading).then(go); };
-  c.querySelector('h2').textContent = m.title || MONTHS[i]; c.querySelector('p').textContent = m.text; if (m.photo) { im.onerror = fallback; im.src = m.photo; im.alt = m.title; im.hidden = false; cv.hidden = true; } else fallback();
-  $('cardOk').textContent = again ? 'Close' : 'Keep walking'; if (!c.open) c.showModal();
+  c.querySelector('h2').textContent = m.title || MONTHS[i]; c.querySelector('p').textContent = m.text; const src = photoOf(i); if (src) { im.onerror = fallback; im.src = src; im.alt = m.title; im.hidden = false; cv.hidden = true; } else fallback();
+  $('cardAgain').hidden = !again; $('cardAgain').onclick = () => { c.close(); startGame(i); }; $('cardOk').textContent = again ? 'Close' : 'Keep walking'; if (!c.open) c.showModal();
 }
 $('card').addEventListener('close', () => { if (cardBack || mode !== 'story') return; shot = null; enter('walk'); say(lit === 12 ? 'All twelve are lit. Come to the tower door; something is waiting for you.' : lit === 11 ? 'One more month to go.' : `${12 - lit} more to go, in any order you like.`, 5); });
 $('cardOk').onclick = () => $('card').close();
@@ -224,7 +249,7 @@ function flyIn(dt) {
 }
 $('skip').onclick = () => { if (intro) { cameraWork.cut = true; arrive(); } };
 $('begin').onclick = () => { Sound.start(); place(); if (CALM) { cameraWork.cut = true; return arrive(); } enter('story'); intro = { t: 0 }; $('over').hidden = false; $('skip').focus(); };
-$('restart').onclick = () => { finished = counting = false; fire = 0; setLit(0, true); place(); cameraWork.cut = true; $('restart').hidden = true; $('begin').textContent = 'Step onto the plaza'; };
+$('restart').onclick = () => { shots = []; store.set('photos', null); finished = counting = false; fire = 0; setLit(0, true); place(); cameraWork.cut = true; $('restart').hidden = true; $('begin').textContent = 'Step onto the plaza'; };
 $('months').onclick = () => $('list').showModal(); $('bMoves').onclick = e => { const v = $('emotes').hidden = !$('emotes').hidden; $('bMoves').ariaExpanded = !v; };
 $('act').onclick = () => action?.run(); $('guide').onclick = () => route ? hurry = true : guide(); $('leave').onclick = leave; $('assist').onclick = () => { if (stage) stage.auto = true; };
 $('bSound').onclick = e => { const v = Sound.toggle(); $('bSound').ariaPressed = v; say(v ? 'Sound on' : 'Sound off', 1.5); };
@@ -232,9 +257,10 @@ $('bTwo').onclick = e => { two = !two; $('bTwo').ariaPressed = two; say(two ? `$
 $('bHide').onclick = () => { $('hud').hidden = true; $('show').hidden = false; }; $('show').onclick = () => { $('hud').hidden = false; $('show').hidden = true; };
 const emote = e => {
   if (hug > 0) return; Sound.good(); cat.joy = e === 'hop' || e === 'dance' ? 1.6 : 0;
-  if (e === 'hug') { const p = you.g.position, q = pal.g.position; if (p.distanceTo(q) > 4) return say('Too far apart for a hug. Walk a little closer.'); you.moodT = pal.moodT = 0; hug = 3; hugging.a = Math.atan2(q.x - p.x, q.z - p.z); return; }
-  const go = c => { c.mood = e; c.moodT = e === 'dance' ? 6 : 1.7; if (e === 'kiss') blow(c); }; if (e === 'kiss' && p2()) you.yaw = Math.atan2(pal.g.position.x - you.g.position.x, pal.g.position.z - you.g.position.z); go(you); e === 'dance' ? go(pal) : setTimeout(() => go(pal), 350);
-}, p2 = () => pal.g.position.distanceTo(you.g.position) < 4; document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
+  if (e === 'hug' || e === 'five') { const p = you.g.position, q = pal.g.position; if (p.distanceTo(q) > 4) return say('Too far apart for that. Walk a little closer.'); you.moodT = pal.moodT = 0; hug = e === 'five' ? 1.5 : 3; hugging.five = e === 'five'; hugging.a = Math.atan2(q.x - p.x, q.z - p.z); return; }
+  const go = c => { c.mood = e; c.moodT = e === 'dance' ? 6 : 1.7; }; go(you); e === 'dance' ? go(pal) : setTimeout(() => go(pal), 350);
+};
+document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => emote(b.dataset.e));
 const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return; if (/^Arrow|Space/.test(e.code) && !(e.code === 'Space' && e.target.tagName === 'BUTTON' && mode !== 'game')) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
@@ -263,10 +289,10 @@ function cameraWork(dt) {
   if (cameraWork.cut) { k = 1; cameraWork.cut = false; } camera.position.lerp(pos, k); look.lerp(at, k); camera.lookAt(look);
 }
 function atmosphere(dt) {
-  prog += (lit / 4 - prog) * Math.min(1, dt * .6); const i = Math.min(2, Math.floor(prog)), f = clamp(prog - i, 0, 1); Sound.month(lit); hour.forEach((c, k) => c.copy(EVENING[i][k]).lerp(EVENING[i + 1][k], f).lerp(MIDNIGHT[k], night)); night += ((finished || counting ? 1 : 0) - night) * Math.min(1, dt * .5); scene.fog.color.copy(hour[1]).lerp(hour[0], .22); sun.color.copy(hour[3]).lerp(WHITE, .5); hemi.color.copy(sun.color); hemi.groundColor.copy(hour[2]); lightFromSky(prog + night * 2);
+  prog += (lit / 4 - prog) * Math.min(1, dt * .6); const i = Math.min(2, Math.floor(prog)), f = clamp(prog - i, 0, 1); Sound.month(lit); hour.forEach((c, k) => c.copy(EVENING[i][k]).lerp(EVENING[i + 1][k], f).lerp(MIDNIGHT[k], night)); night += ((finished || counting ? 1 : stage?.def.dusk ? .9 : 0) - night) * Math.min(1, dt * (stage || night > .1 && !finished && !counting ? 1.4 : .5)); scene.fog.color.copy(hour[1]).lerp(hour[0], .22); sun.color.copy(hour[3]).lerp(WHITE, .5); hemi.color.copy(sun.color); hemi.groundColor.copy(hour[2]); lightFromSky(prog + night * 2);
   sun.target.position.set(0, 4, 0); sun.position.set(20, 40, 24); sky.position.copy(camera.position); sky.material.uniforms.t.value = clouds.material.uniforms.t.value = time; const p = stage ? stage.root.position : you.g.position, dusk = .25 + prog * .2 + night * .15;
   let best = null, bd = 1e9; LAMPS.forEach((l, n) => { l.on += (l.goal - l.on) * Math.min(1, dt * 2.2); l.head.emissiveIntensity = .08 + l.on * 1.5; l.halo.material.opacity = l.on * (.6 + Math.sin(time * 2 + n) * .05); l.beam.material.opacity = (1 - l.goal) * (.34 + Math.sin(time * 1.6 + n) * .08) * (mode === 'walk' || intro ? 1 : .4); WINDOWS[n].emissiveIntensity = l.on * 1.3; l.sign.rotation.x = Math.sin(time * 1.1 + n * 1.7) * .05; l.sign.rotation.z = Math.sin(time * .8 + n) * .018; const d = l.w.distanceTo(p); if (d < bd) bd = d, best = l; });
-  nearLight.position.copy(best.w).setY(5); nearLight.color.set(best.c); nearLight.intensity = best.on * 30; const b = atmosphere.b = (atmosphere.b || 0) + ((finished ? 1 : 0) - (atmosphere.b || 0)) * Math.min(1, dt * 1.5); starHead.emissiveIntensity = .5 + b; bigHalo.material.opacity = .35 + b * .5; beamMat.opacity = b * .14; beams.rotation.y = time * .5; star.rotation.y = time * .4;
+  nearLight.position.copy(best.w).setY(5); nearLight.color.set(best.c); nearLight.intensity = best.on * 30; if (stage?.light) { nearLight.position.copy(stage.g.localToWorld(stage.light.p.clone())); nearLight.color.set(stage.light.c); nearLight.intensity = stage.light.k; } const b = atmosphere.b = (atmosphere.b || 0) + ((finished ? 1 : 0) - (atmosphere.b || 0)) * Math.min(1, dt * 1.5); starHead.emissiveIntensity = .5 + b; bigHalo.material.opacity = .35 + b * .5; beamMat.opacity = b * .14; beams.rotation.y = time * .5; star.rotation.y = time * .4;
   const want = finished ? 12 : counting ? 11.99 : Math.min(lit, 11.97); clock += (want - clock) * Math.min(1, dt * 1.4); setClock(clock); bigBell.rotation.z = Math.sin(time * 3) * .25 * clamp(fire / 20, 0, 1); ISLETS.forEach(q => { q.g.position.y = q.y + Math.sin(time * .3 + q.p) * .6; }); puffs.forEach(q => { q.a += dt * .0016; q.m.position.x = Math.sin(q.a) * q.r; q.m.position.z = Math.cos(q.a) * q.r; q.m.material.color.copy(hour[3]).lerp(WHITE, .45 - night * .3).lerp(hour[1], .12); });
 }
 const mapCtx = $('map').getContext('2d'); let mapT = 0;
@@ -277,7 +303,7 @@ function minimap(dt) {
 }
 function fireworks(dt) { if (fire <= 0) return; fire -= dt; if ((fireworks.w = (fireworks.w || 0) - dt) < 0) { fireworks.w = .35 + Math.random() * .5; const c = [0xff7f9f, 0xffdb5c, 0x6ff0d8, 0xd59bff, 0xffa24d][Math.random() * 5 | 0], q = Math.atan2(-camera.position.x, -camera.position.z) + (Math.random() - .5) * 1.1, p = spot(q, 14 + Math.random() * 14, 12 + Math.random() * 16); burst(p, c, 110, 9, 3, 1.9); burst(p, 0xffffff, 24, 4, 3, 1.2); Sound.boom(); } }
 function step(dt) {
-  time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); if (mode === 'walk') catWalk(dt); else if (!ride) cat.speed = 0; balloon(dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); hugging(dt); holdHands(you, pal, mode !== 'game' && !ride && hug <= 0, dt); cat.animate(time, dt); kisses(dt); updateBits(dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
+  time += dt; if (mode === 'walk') walk(dt); else if (mode === 'game') updateGame(dt); if (mode === 'walk') catWalk(dt); else if (!ride && !stage) cat.speed = 0; balloon(dt); animateFolk(you, time, dt); animateFolk(pal, time + 1, dt); for (const c of [you, pal]) if (c.touch?.length) { c.g.updateWorldMatrix(true, true); for (const [side, p] of c.touch) reach(c, side, p); } hugging(dt); holdHands(you, pal, mode !== 'game' && !ride && hug <= 0, dt); cat.animate(time, dt); updateBits(dt); atmosphere(dt); fireworks(dt); updateSparks(dt);
   wishes = wishes.filter(w => { w.t += dt; if (w.t < 0) return true; if (!w.g.visible) { w.g.visible = true; confetti(you.g.position.clone().setY(1.9), 40, 1); } w.g.position.y += dt * 5 * Math.max(0, 1 - w.t); w.g.position.y += dt * (.9 + w.t * .02); w.g.position.x += Math.sin(w.t * .6) * dt * .3; if (w.t > 60) scene.remove(w.g); return w.t <= 60; }); cameraWork(dt); flyIn(dt);
 }
 // If a device cannot keep up, draw fewer pixels, then drop to plain shadows.
@@ -285,7 +311,7 @@ let slow = 0, seen = 0; function pace(ms) { if (document.hidden || ms > 400 || +
 let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); pace(now - last); last = now; step(dt); renderer.render(scene, camera); }
 
 async function boot(d = {}) {
-  const p = d.done || d.lit !== undefined ? d : store.get('progress') || {}; finished = !!p.finished; names(); setDone(p.done || Array.from({ length: 12 }, (_, i) => i < (p.lit | 0)), true); place(); resize(); cameraWork.cut = true; requestAnimationFrame(frame);
+  const p = d.done || d.lit !== undefined ? d : store.get('progress3') || {}; finished = !!p.finished; names(); setDone(p.done || Array.from({ length: 12 }, (_, i) => i < (p.lit | 0)), true); place(); resize(); cameraWork.cut = true; requestAnimationFrame(frame);
   if (lookOf(M, 'you').style === 'lifelike') await Promise.race([getLifelike().then(() => new Promise(f => setTimeout(f, 50))).then(() => Promise.all(loading)), new Promise(f => setTimeout(f, 20000))]).catch(() => {}), setDone(done, true);
   $('begin').textContent = lit || finished ? 'Back to the plaza' : 'Step onto the plaza'; $('begin').disabled = $('personalise').disabled = false; $('restart').hidden = !(lit || finished); if (d.walking) enter('walk');
 }

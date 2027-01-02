@@ -142,7 +142,7 @@ function footAt(c, v, len, run, k) {
 function animateFolk(c, t, dt) {
   // Stride from the ground really covered, so the feet match it whoever is being moved and however.
   const at = c.g.position, from = c.last || (c.last = { x: at.x, z: at.z, yaw: c.yaw }), went = Math.hypot(at.x - from.x, at.z - from.z) / Math.max(dt, 1e-4), moving = c.speed > .05 && !c.lift, turned = Math.atan2(Math.sin(c.yaw - from.yaw), Math.cos(c.yaw - from.yaw)) / Math.max(dt, 1e-4); from.x = at.x; from.z = at.z; from.yaw = c.yaw;
-  const real = !moving ? 0 : went > .02 && went < 12 ? went : c.speed; c.v = (c.v || 0) + (real - (c.v || 0)) * Math.min(1, dt * (moving ? 14 : 8)); c.bank = (c.bank || 0) + (Math.max(-5, Math.min(5, turned * c.v * .7)) * (moving ? 1 : 0) - (c.bank || 0)) * Math.min(1, dt * 5);
+  const real = !moving ? 0 : (went > .02 && went < 12 ? went : c.speed) / c.bones.hips.parent.scale.y; c.v = (c.v || 0) + (real - (c.v || 0)) * Math.min(1, dt * (moving ? 14 : 8)); c.bank = (c.bank || 0) + (Math.max(-5, Math.min(5, turned * c.v * .7)) * (moving ? 1 : 0) - (c.bank || 0)) * Math.min(1, dt * 5);
   const leg = c.leg = c.limbs[0].leg && c.limbs[0].thigh + c.limbs[0].shin, size = leg / .8, vel = c.v / Math.sqrt(size), go = ease(.05, .9, c.v), run = ease(2.7, 3.7, vel), stand = 1 - go, mix = (a, b) => a * (1 - run) + b * run, B = c.bones, id = c.g.id, P = c.pose;
   const len = c.len = c.keep || size * Math.max(.75, vel < 2.7 ? .8 + .33 * vel : 1.691 + .85 * (vel - 2.7)); c.keep = 0; c.walk += Math.min(real / len, 2.9) * dt * 6.28319; c.pace = go;
   const u = ((c.walk / 6.28319) % 1 + 1) % 1, D = .6 - .28 * run, w = Math.sin(t * .42 + id) * stand, breath = Math.sin(t * 1.7 + id), beat = Math.cos(12.566 * (u - D * .46)), step = Math.cos(6.28319 * (u - .02));
@@ -165,11 +165,11 @@ function animateFolk(c, t, dt) {
     if (c.mood === 'wave') Object.assign(aim, { outR: 62, twistR: 74, swingR: 0, elbowR: 98 + Math.sin(t * 11) * 20, curlR: 4, list: 2 });
     if (c.mood === 'hop') { const j = Math.abs(Math.sin(m * 5.9)); hop = j * .42; for (const s of ['L', 'R']) Object.assign(aim, { ['out' + s]: 55 + 50 * j, ['elbow' + s]: 34, ['twist' + s]: 40, ['hip' + s]: 34 * (1 - j), ['knee' + s]: 64 * (1 - j) + (s === 'R' ? 34 * j : 0), ['ankle' + s]: -28 * (1 - j) + 26 * j }); }
     if (c.mood === 'throw') { const k = ease(1.6, 1.05, m); for (const s of ['L', 'R']) Object.assign(aim, { ['swing' + s]: 20 + 135 * k, ['elbow' + s]: 75 * (1 - k) + 12, ['knee' + s]: 30 * (1 - k), ['hip' + s]: 15 * (1 - k), ['out' + s]: 10 + 14 * k, ['curl' + s]: 6 }); aim.lean = 6 - 10 * k; }
-    if (c.mood === 'kiss') { const k = ease(1.15, .75, m); Object.assign(aim, { swingR: 62 + 12 * k, outR: 8 + 18 * k, elbowR: 128 - 100 * k, twistR: -25 * (1 - k), curlR: 8, lean: 2 + 5 * k }); }
     if (c.mood === 'dance') { const b = t * 7, s = Math.sin(b), h = Math.abs(Math.cos(b)); hop = .04 * h; spin = Math.sin(t * 1.75) * .5; Object.assign(aim, { list: 9 * s, yaw: 9 * Math.cos(b), kneeL: 12 + 30 * Math.max(0, s), kneeR: 12 + 30 * Math.max(0, -s), hipL: 6 + 15 * Math.max(0, s), hipR: 6 + 15 * Math.max(0, -s), outL: 38 + 24 * s, outR: 38 - 24 * s, swingL: 25, swingR: 25, elbowL: 88 + 20 * s, elbowR: 88 - 20 * s, twistL: 20, twistR: 20, curlL: 50, curlR: 50 }); }
     if (c.mood === 'spin') { spin = (1 - ease(0, 1.6, m)) * 6.28319; Object.assign(aim, { outL: 62, outR: 62, elbowL: 24, elbowR: 24, hipR: 16, kneeR: 44, ankleR: 18 }); }
   }
-  const soft = Math.min(1, dt * (c.moodT > -.5 && c.mood ? 13 : 30)); const legs = go > .3 && !(c.moodT > -.3 && c.mood); for (const j in aim) P[j] = legs && /^(hip|knee|ankle)/.test(j) ? aim[j] : P[j] === undefined ? aim[j] : P[j] + (aim[j] - P[j]) * soft;
+  if (c.act) { Object.assign(aim, c.act); smile = Math.max(smile, .9); }   // a pose set by one of the months
+  const soft = Math.min(1, dt * (c.act ? 11 : c.moodT > -.5 && c.mood ? 13 : 30)); const legs = go > .3 && !(c.moodT > -.3 && c.mood); for (const j in aim) P[j] = legs && /^(hip|knee|ankle)/.test(j) ? aim[j] : P[j] === undefined ? aim[j] : P[j] + (aim[j] - P[j]) * soft;
 
   let low = 0; const foot = c.foot;
   c.limbs.forEach(({ s, e, arm, leg, knuckles, thigh, shin }, i) => {
@@ -185,12 +185,14 @@ function animateFolk(c, t, dt) {
     for (let f = 2; f < 6; f++) { const curl = (P['curl' + s] + f * 2) * DEG; B['f' + f + 'a' + s].quaternion.setFromAxisAngle(knuckles, curl * .7); B['f' + f + 'b' + s].quaternion.setFromAxisAngle(knuckles, curl); }
   });
   const fly = c.moodT > 0 ? 0 : go * Math.min(...gaps);
-  B.hips.position.set(c.hips.x + .022 * w + go * mix(.02, .008) * size * side2, c.hips.y - c.tall - low + fly, c.hips.z); B.hips.rotation.set(0, P.yaw * DEG, (P.list - c.bank * .5) * DEG);
+  const sitting = c.seat !== undefined, pelvis = B.hips.parent, base = sitting ? (c.seat + .11 - (c.lift || 0) - (pelvis === c.g ? 0 : pelvis.position.y)) / pelvis.scale.y : c.hips.y - c.tall - low + fly; c.height = sitting || c.sat ? (c.height ?? base) + (base - (c.height ?? base)) * Math.min(1, dt * (sitting && c.sat ? 30 : 9)) : base; c.sat = sitting || Math.abs(c.height - base) > .02;
+  B.hips.position.set(c.hips.x + .022 * w + go * mix(.02, .008) * size * side2, c.height, c.hips.z); B.hips.rotation.set(0, P.yaw * DEG, (P.list - c.bank * .5) * DEG);
   B.spine.rotation.set(P.lean * .6 * DEG, -P.yaw * .8 * DEG, (-P.list * .7 - c.bank * .4) * DEG); B.chest.rotation.set((P.lean * .4 + .5 * breath * stand) * DEG, -P.yaw * .9 * DEG, -P.list * .5 * DEG);
 
   // Look around, and often at each other.
   let side = Math.sin(t * .5 + id) * 7, nod = Math.sin(t * .37 + id) * 2;
   if (c.mate && stand > .5 && Math.sin(t * .31) > -.2 && !(c.moodT > 0)) { const to = c.mate.g.position, a = Math.atan2(to.x - c.g.position.x, to.z - c.g.position.z) - c.yaw, d = Math.atan2(Math.sin(a), Math.cos(a)) / DEG; if (Math.abs(d) < 115) { side = Math.max(-48, Math.min(48, d)); nod = 1; } smile = Math.max(smile, .6); }
+  if (c.gaze !== undefined) side = c.gaze; if (c.nod !== undefined) nod = c.nod;
   c.glance += (side * stand - c.glance) * Math.min(1, dt * 3); const eye = (side * stand - c.glance) * .35 * DEG + c.glance * .22 * DEG;
   B.neck.rotation.set((-P.lean * .35 + nod * .4) * DEG, c.glance * .35 * DEG, 0); B.head.rotation.set((-P.lean * .5 + nod * .6) * DEG, c.glance * .55 * DEG, -c.glance * .05 * DEG);
   B.eyeL.rotation.y = B.eyeR.rotation.y = Math.max(-.4, Math.min(.4, eye));

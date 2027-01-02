@@ -1,8 +1,8 @@
 // Everything personal lives in this file. Change the words, drop pictures in
 // the photos/ folder, and point `photo` at them, e.g. photo: "photos/jan.jpg".
-// A month with no photo gets a painted scene instead.
+// A month with no photo keeps the picture taken of the two of you when you play it.
 window.MEMORIES = {
-  v: 2,
+  v: 3,
   you: "Wren",          // the person you are giving this to
   partner: "Juniper",   // you
   year: 2026,           // the year you are looking back on
@@ -14,7 +14,7 @@ window.MEMORIES = {
     you:     { body: "woman", hairStyle: "long",  hair: "#4a2a1c", skin: "#dba583", outfit: "skirt", clothes: "#d9962e", scarf: "#e9d8bd" },
     partner: { body: "man",   hairStyle: "short", hair: "#2b1d16", skin: "#c9946f", outfit: "shirt", clothes: "#2c3d63", scarf: "#c98a35" }
   },
-  // The five notes hidden in February.
+  // The five notes the fireflies carry in July.
   notes: [
     "You hum when you cook. Please never stop.",
     "I still have the ticket from our first film.",
@@ -23,22 +23,22 @@ window.MEMORIES = {
     "Look up. I am probably already smiling at you."
   ],
   months: [
-    { title: "The first bell",       text: "We missed the countdown because you were telling me a story. It was a better start to the year.", photo: "" },
-    { title: "Little notes",         text: "You found the one in your coat pocket in February. I had hidden it there in November.", photo: "" },
-    { title: "The first warm days",  text: "Coats off by noon, coats back on by two. We planted everything far too early.", photo: "" },
-    { title: "The balloon ride",     text: "You said you were not scared. You held my sleeve the whole way up, and then you would not come down.", photo: "" },
-    { title: "The long weekend",     text: "No plans, one kite, and a field to ourselves for three days.", photo: "" },
-    { title: "Rainy days",           text: "The umbrella gave up before we did. We walked home slowly anyway.", photo: "" },
-    { title: "A wish to fly",        text: "We each sent one up. I will not tell you mine, but it is going well so far.", photo: "" },
-    { title: "Our dance",            text: "No music, no floor, no idea what we were doing. Easily my favourite dance.", photo: "" },
-    { title: "Late talks",           text: "We only sat down for ten minutes. Then it was four in the morning and we had named half the sky.", photo: "" },
-    { title: "The time capsule",     text: "One letter each, sealed until we are old. You peeked. I saw you.", photo: "" },
-    { title: "Festival lights",      text: "We got lost twice following the lanterns, and neither of us minded.", photo: "" },
-    { title: "The toast",            text: "To burnt dinners, late trains, and every ordinary Tuesday with you.", photo: "" }
+    { title: "Our first snowman",   text: "One of us built him. The other one chose the hat and took all the credit.", photo: "" },
+    { title: "Pancake morning",     text: "Three on the plate, one on the ceiling. We do not talk about the one on the ceiling.", photo: "" },
+    { title: "One umbrella",        text: "You got the dry side. I got the puddles. I would pick the same side again.", photo: "" },
+    { title: "The garden swing",    text: "We said five more minutes, about six times.", photo: "" },
+    { title: "Picnic with a thief", text: "Five sandwiches packed, three eaten by us. The cat denies everything.", photo: "" },
+    { title: "Bubble afternoon",    text: "You laughed so hard you could not blow the next one.", photo: "" },
+    { title: "Fireflies",           text: "We let them all go again before bed. You named every one.", photo: "" },
+    { title: "Four silly photos",   text: "Not one normal face between us. They are still on the fridge.", photo: "" },
+    { title: "Hide and seek",       text: "You are terrible at hiding, because you cannot stop giggling.", photo: "" },
+    { title: "The leaf pile",       text: "An hour to rake it, four seconds to ruin it. Worth it.", photo: "" },
+    { title: "Marshmallows",        text: "You like yours golden. I like mine because you made them.", photo: "" },
+    { title: "Trimming the tree",   text: "It leans a little to the left. So do we, by the end of December.", photo: "" }
   ],
   letter: {
     greeting: "Dear Wren,",
-    body: "That was our year. Twelve months, and you were standing next to me in every one.\n\nI don't remember all of it in order. I remember the rain, and the kite, and you holding my sleeve in the balloon.\n\nThe clock is almost at midnight. I wanted us to hear it together.",
+    body: "That was our year. Twelve small afternoons, and you were the best part of every one.\n\nNone of it was grand. It was pancakes and puddles, and you giggling behind a pumpkin.\n\nThe clock is almost at midnight. I wanted us to hear it together.",
     signoff: "Always, Juniper"
   }
 };

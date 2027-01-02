@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Twelve Lamps</title>
-<meta name="claude:search" content="A 3D year-in-review gift to walk through. A couple and their cat explore a stone plaza above the clouds, with a tall clock tower and twelve month gates to visit in any order. Each gate has a short activity, from ringing the first bell to a balloon ride, and opens a photo memory. It ends with a letter, a midnight countdown and fireworks. Their hair, skin and clothes, the names, captions, photos and the letter can be changed on the page.">
+<meta name="claude:search" content="A 3D year-in-review gift to walk through. A couple and their cat explore a stone plaza above the clouds, with a tall clock tower and twelve month gates to visit in any order. Each gate opens a small moment for two, from building a snowman to a picnic with a thieving cat, and keeps a photo of it. It ends with a letter, a midnight countdown and fireworks. Their hair, skin and clothes, the names, captions, photos and the letter can be changed on the page.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -35,7 +35,7 @@
   </div>
   <canvas id="map" width="176" height="176" aria-hidden="true"></canvas>
   <div id="emotes" role="group" aria-label="Gestures" hidden>
-    <button data-e="wave">Wave</button><button data-e="hop">Hop</button><button data-e="spin">Twirl</button><button data-e="dance">Dance</button><button data-e="kiss">Kiss</button><button data-e="hug">Hug</button>
+    <button data-e="wave">Wave</button><button data-e="hop">Hop</button><button data-e="spin">Twirl</button><button data-e="dance">Dance</button><button data-e="five">High five</button><button data-e="hug">Hug</button>
   </div>
   <div id="say" role="status"></div>
   <div id="stick" aria-hidden="true"><i></i></div>
@@ -53,7 +53,7 @@
 <dialog id="list"><h2>Our twelve months</h2><p>Visit them in any order.</p><div id="rows"></div><button class="main" data-close>Close</button></dialog>
 
 <dialog id="card"><figure><canvas width="720" height="540"></canvas><img alt="" hidden>
-  <figcaption><h2></h2><p></p></figcaption></figure><button class="main" id="cardOk">Keep walking</button></dialog>
+  <figcaption><h2></h2><p></p></figcaption></figure><div class="row"><button class="main" id="cardOk">Keep walking</button><button id="cardAgain" hidden>Do it again</button></div></dialog>
 
 <dialog id="letter"><h2></h2><p></p><strong></strong><button class="main" id="letterOk">Go to midnight</button></dialog>
 
@@ -79,7 +79,7 @@
   <label>What happened<textarea id="e-text" rows="3" maxlength="260"></textarea></label>
   <label>Photo<input id="e-photo" type="file" accept="image/*"></label>
   <button type="button" id="e-nophoto" class="link">Remove this photo</button>
-  <label>February's five notes, one per line<textarea id="e-notes" rows="5" maxlength="500"></textarea></label>
+  <label>The five notes July's fireflies carry, one per line<textarea id="e-notes" rows="5" maxlength="500"></textarea></label>
   <label>Letter opening<input id="e-greeting" maxlength="60"></label>
   <label>Letter<textarea id="e-body" rows="7" maxlength="1500"></textarea></label>
   <label>Sign-off<input id="e-signoff" maxlength="60"></label>
@@ -87,6 +87,7 @@
   <div class="row"><button class="main" id="e-done">Done</button><button type="button" id="e-copy">Copy memories.js</button><button type="button" id="e-reset">Undo all changes</button></div>
 </form></dialog>
 
+<div id="flash" aria-hidden="true"></div>
 <div id="count" hidden aria-live="assertive"></div>
 <div id="finale" hidden><h2></h2><p></p><button class="main" id="stay">Stay a while</button></div>
 
